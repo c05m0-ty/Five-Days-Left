@@ -128,6 +128,21 @@ export function ItemIcon({ id, size = 22 }: { id: ItemId; size?: number }) {
   )
 }
 
+export function ItemSprite({ id, size = 56 }: { id: ItemId; size?: number }) {
+  const sprite = sprites[`../assets/illustrations/sprites/${id}.png`]
+  const entry = lookup[id]
+  const Icon = special[id] || subIcon[entry.sub] || catIcon[entry.cat]
+  return (
+    <span className={'tac-sprite cat-' + entry.cat} aria-hidden>
+      {sprite ? (
+        <img src={sprite} alt="" draggable={false} />
+      ) : (
+        <Icon size={size} strokeWidth={1.9} />
+      )}
+    </span>
+  )
+}
+
 export function Mark() {
   return (
     <svg className="brand-mark" viewBox="0 0 58 48" fill="none" shapeRendering="crispEdges" aria-hidden>

@@ -403,23 +403,32 @@ export function Expedition({ g, send }: Actions) {
         {routeNote(journeyFor(g, site, t.way))} · 已预留返程{t.focus ? ' · 定向搜寻' : ''} · 支持点击按钮或左右拖动装包/放下
       </p>
 
-      {/* 4A-G Dual-Panel Scavenging Grid: Left = Backpack, Right = Site Loot / Drops */}
+      {/* 4A-G Dual-Panel Scavenging Matrix: Left = Field Backpack, Right = Site Loot / Drops */}
       <div className="scavenge-split">
-        <section className="scavenge-pane" aria-label="随身背包">
+        <section className="scavenge-pane backpack-pane" aria-label="随身背包">
           <div className="scavenge-pane-head">
-            <h3>
-              <Backpack size={17} />
-              随身背包
-            </h3>
+            <div>
+              <span className="scavenge-kicker">FIELD BACKPACK // 撤离携行</span>
+              <h3>
+                <Backpack size={17} />
+                随身背包
+              </h3>
+            </div>
             <small>{cargoSummary(g, journey, t.bag)}</small>
+          </div>
+          <div className="scavenge-cap-track" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, Math.round((bagSize(t.bag) / Math.max(1, cap.max)) * 100))}%` }} />
           </div>
           <ItemGrid
             cells={bagCells}
             selectedKey={selectedBag ? 'bag-' + selectedBag : null}
             onSelect={(c) => setSelectedBag(c.id)}
+            onDoubleClick={(c) => send({ type: 'drop', item: c.id })}
             columns="compact"
-            pageSize={12}
-            minSlots={Math.min(12, Math.max(6, cap.max))}
+            matrixCols={5}
+            matrixRows={3}
+            minSlots={15}
+            boardTag="EXTRACTION // 撤离携行仓"
             ariaLabel="搜索背包网格"
             emptyMessage="背包空空如也"
             draggable
@@ -431,21 +440,32 @@ export function Expedition({ g, send }: Actions) {
           />
         </section>
 
-        <section className="scavenge-pane" aria-label="现场物资与掉落">
+        <section className="scavenge-pane loot-pane" aria-label="现场物资与掉落">
           <div className="scavenge-pane-head">
-            <h3>
-              <PackageOpen size={17} />
-              现场物资 / 掉落
-            </h3>
+            <div>
+              <span className="scavenge-kicker">SITE LOOT // 战区残余与掉落</span>
+              <h3>
+                <PackageOpen size={17} />
+                现场物资 / 掉落
+              </h3>
+            </div>
             <small>{bagSize(t.ground) ? `待搬运 ${bagSize(t.ground)} 件（撤离后留原地）` : '暂无散落物资'}</small>
+          </div>
+          <div className="scavenge-cap-track loot" aria-hidden="true">
+            <i style={{ width: bagSize(t.ground) ? '100%' : '0%' }} />
           </div>
           <ItemGrid
             cells={groundCells}
             selectedKey={selectedGround ? 'ground-' + selectedGround : null}
             onSelect={(c) => setSelectedGround(c.id)}
+            onDoubleClick={(c) => {
+              if (!c.disabled) send({ type: 'pack', item: c.id })
+            }}
             columns="compact"
-            pageSize={12}
-            minSlots={6}
+            matrixCols={5}
+            matrixRows={3}
+            minSlots={15}
+            boardTag="RAID ZONE // 现场残余与战利品"
             ariaLabel="现场掉落网格"
             emptyMessage="当前没有待搬运物资，可继续深入搜索。"
             draggable

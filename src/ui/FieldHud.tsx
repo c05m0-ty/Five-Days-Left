@@ -42,8 +42,8 @@ import { Modal, Portrait, cssVars, type Actions, type Panel } from './common'
 import type { Game } from '../game/state'
 import { RoomTabs } from './HomeScene'
 import type { Room } from '../art/interior'
-import { ItemIcon } from './icons'
-import { ItemGrid, type GridCellData } from './ItemGrid'
+import { ItemSprite } from './icons'
+import { ItemGrid, TacticalInspector, type GridCellData } from './ItemGrid'
 import { currentArea } from '../game/areas'
 
 export function Incident({ g, send }: Pick<Actions, 'g' | 'send'>) {
@@ -131,6 +131,7 @@ export function Gear({ g, open, send }: Actions) {
       key: id,
       id,
       qty: g.inventory[id] || 0,
+      durability: dur,
       equipped: isEq,
       badgeText: isEq ? '已装备' : dur < 40 ? (dur === 0 ? '已损坏' : `耐久 ${dur}%`) : meta.badgeText,
       badgeTone: isEq ? 'good' : dur < 40 ? 'danger' : meta.badgeTone,
@@ -162,6 +163,11 @@ export function Gear({ g, open, send }: Actions) {
   const activeSlot = activeId ? slotOf(activeId) : null
   const activeDur = activeId ? condition(g, activeId) : 0
   const activeEquipped = !!(activeId && activeSlot && equipped(g, activeSlot) === activeId)
+  const eqSuit = equipped(g, 'suit')
+  const eqBag = equipped(g, 'bag')
+  const topWeapon = weaponIds
+    .filter((id) => !!g.inventory[id] && condition(g, id) > 0)
+    .sort((a, b) => (items[b].power || 0) - (items[a].power || 0))[0]
 
   return (
     <Modal
@@ -175,84 +181,112 @@ export function Gear({ g, open, send }: Actions) {
       <InfectionControl {...{ g, send }} />
       {g.visit && <p className="hint">外出时可处理伤口。更换防护服、背包和备用装备请先回家。</p>}
 
+      <div className="gear-loadout-strip" aria-label="当前穿戴槽位">
+        <div className={'loadout-slot' + (eqSuit ? ' active' : '')} onClick={() => eqSuit && setSelectedId(eqSuit)}>
+          <div className="loadout-art">{eqSuit ? <ItemSprite id={eqSuit} size={36} /> : <Shirt size={24} />}</div>
+          <div className="loadout-meta">
+            <small>ARMOR RIG // 防护服槽</small>
+            <b>{eqSuit ? items[eqSuit].name : '未穿戴防护服'}</b>
+            <span>{eqSuit ? `护甲 ${armorPoints(g, eqSuit)}/${items[eqSuit].armor} · 耐久 ${condition(g, eqSuit)}%` : '基础无护甲保护'}</span>
+          </div>
+        </div>
+        <div className={'loadout-slot' + (eqBag ? ' active' : '')} onClick={() => eqBag && setSelectedId(eqBag)}>
+          <div className="loadout-art">{eqBag ? <ItemSprite id={eqBag} size={36} /> : <Backpack size={24} />}</div>
+          <div className="loadout-meta">
+            <small>RAID PACK // 背包槽</small>
+            <b>{eqBag ? items[eqBag].name : '随身口袋（默认）'}</b>
+            <span>{eqBag ? `搜索容量 ${items[eqBag].slots} 格 · 耐久 ${condition(g, eqBag)}%` : `基础搜索容量 ${cap} 格`}</span>
+          </div>
+        </div>
+        <div className={'loadout-slot' + (topWeapon ? ' active' : '')} onClick={() => topWeapon && setSelectedId(topWeapon)}>
+          <div className="loadout-art">{topWeapon ? <ItemSprite id={topWeapon} size={36} /> : <Shield size={24} />}</div>
+          <div className="loadout-meta">
+            <small>PRIMARY // 主力防身</small>
+            <b>{topWeapon ? items[topWeapon].name : '未持有防身武器'}</b>
+            <span>
+              {topWeapon
+                ? `防身 ${items[topWeapon].power} · 噪声 +${items[topWeapon].noise} · 耐久 ${condition(g, topWeapon)}%`
+                : '搜索出发前可选择武器'}
+            </span>
+          </div>
+        </div>
+      </div>
+
       <section className="gear-type" aria-label="随身装备网格">
         <h3>
           <Backpack size={18} />
-          背包与装备格
+          战术装备与背包矩阵
           <small>
-            已用 {orderedIds.length} / {Math.max(cap, orderedIds.length)} 格 · 支持拖动整理格位
+            已存 {orderedIds.length} 件装备 · 支持双击穿脱与拖拽整理坐标
           </small>
         </h3>
-        <ItemGrid
-          cells={cells}
-          selectedKey={activeId}
-          onSelect={(c) => setSelectedId(c.id)}
-          onDoubleClick={(c) => {
-            if (g.visit) return
-            const slot = slotOf(c.id)
-            if (!slot) return
-            const eq = equipped(g, slot) === c.id
-            if (!eq && !condition(g, c.id)) return
-            send({ type: 'equip', slot, item: eq ? null : c.id })
-          }}
-          pageSize={18}
-          minSlots={Math.max(12, Math.min(18, cap))}
-          lockedSlots={Math.max(0, 12 - cap)}
-          ariaLabel="随身装备网格"
-          emptyMessage="尚未持有防护服、背包或武器。可在市场、五金店、网购或外出搜索中获取。"
-          draggable
-          onDragStartCell={(c, e) => {
-            setDraggedId(c.id)
-            e.dataTransfer.setData('text/plain', c.id)
-            e.dataTransfer.effectAllowed = 'move'
-          }}
-          onDropCell={handleDropReorder}
-        />
+        <div className="tac-stash-workspace">
+          <ItemGrid
+            cells={cells}
+            selectedKey={activeId}
+            onSelect={(c) => setSelectedId(c.id)}
+            onDoubleClick={(c) => {
+              if (g.visit) return
+              const slot = slotOf(c.id)
+              if (!slot) return
+              const eq = equipped(g, slot) === c.id
+              if (!eq && !condition(g, c.id)) return
+              send({ type: 'equip', slot, item: eq ? null : c.id })
+            }}
+            matrixCols={7}
+            matrixRows={4}
+            minSlots={28}
+            lockedSlots={Math.max(0, 12 - cap)}
+            boardTag={`LOADOUT // 随身战术整备矩阵（搜索容量 ${cap} 格）`}
+            ariaLabel="随身装备网格"
+            emptyMessage="尚未持有防护服、背包或武器。可在市场、五金店、网购或外出搜索中获取。"
+            draggable
+            onDragStartCell={(c, e) => {
+              setDraggedId(c.id)
+              e.dataTransfer.setData('text/plain', c.id)
+              e.dataTransfer.effectAllowed = 'move'
+            }}
+            onDropCell={handleDropReorder}
+          />
 
-        {activeId && activeItem && (
-          <div className="tac-detail-bar">
-            <div className="tac-detail-info">
-              <ItemIcon id={activeId} />
-              <div>
-                <b>
-                  {activeItem.name}{' '}
-                  <small>
-                    {activeItem.spec} · 耐久 {activeDur}%
-                    {(g.inventory[activeId] || 0) > 1 ? ` · 备用 ${g.inventory[activeId]! - 1} 件` : ''}
-                  </small>
-                </b>
-                <p>
-                  {activeItem.armor
-                    ? `护甲 ${armorPoints(g, activeId)} / ${activeItem.armor} · 先吸收伤害，破损后才扣健康`
-                    : activeItem.slots
-                      ? `搜索容量 ${activeItem.slots} 格 · 装备生效`
-                      : activeItem.text}
-                </p>
-              </div>
-            </div>
-            <div className="tac-detail-actions">
-              {!activeDur && (g.inventory[activeId] || 0) > 1 ? (
-                <button
-                  className="btn small primary"
-                  disabled={!!g.visit}
-                  onClick={() => send({ type: 'replaceGear', item: activeId })}
-                >
-                  换备用
-                </button>
-              ) : (
-                activeSlot && (
+          {activeId && activeItem && (
+            <TacticalInspector
+              id={activeId}
+              qtyText={`×${g.inventory[activeId] || 0}`}
+              subtitle={`${activeItem.spec} · 耐久 ${activeDur}%${(g.inventory[activeId] || 0) > 1 ? ` · 备用 ${g.inventory[activeId]! - 1} 件` : ''}`}
+              description={
+                activeItem.armor
+                  ? `护甲 ${armorPoints(g, activeId)} / ${activeItem.armor} · 先吸收伤害，破损后才扣健康`
+                  : activeItem.slots
+                    ? `搜索容量 ${activeItem.slots} 格 · 装备生效`
+                    : activeItem.text
+              }
+              warning={itemStatusMeta(g, activeId).warningBanner}
+              durability={activeDur}
+              actions={
+                !activeDur && (g.inventory[activeId] || 0) > 1 ? (
                   <button
-                    className={'btn small' + (activeEquipped ? ' gold' : ' primary')}
-                    disabled={!!g.visit || (!activeEquipped && !activeDur)}
-                    onClick={() => send({ type: 'equip', slot: activeSlot, item: activeEquipped ? null : activeId })}
+                    className="btn small primary"
+                    disabled={!!g.visit}
+                    onClick={() => send({ type: 'replaceGear', item: activeId })}
                   >
-                    {activeEquipped ? '卸下' : activeDur ? '装备' : '已损坏'}
+                    换备用
                   </button>
+                ) : (
+                  activeSlot && (
+                    <button
+                      className={'btn small' + (activeEquipped ? ' gold' : ' primary')}
+                      disabled={!!g.visit || (!activeEquipped && !activeDur)}
+                      onClick={() => send({ type: 'equip', slot: activeSlot, item: activeEquipped ? null : activeId })}
+                    >
+                      {activeEquipped ? '卸下' : activeDur ? '装备' : '已损坏'}
+                    </button>
+                  )
                 )
-              )}
-            </div>
-          </div>
-        )}
+              }
+            />
+          )}
+        </div>
       </section>
 
       {!g.visit && (

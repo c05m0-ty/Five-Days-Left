@@ -427,14 +427,27 @@ export function TechTree({ g, open, send, startPlan }: Actions & { startPlan?: P
             >
               <svg className="tech-tree-edges" width={canvasW} height={canvasH} aria-hidden="true">
                 {edges.map((e, i) => {
-                  const midX = (e.from.x + e.to.x) / 2
-                  const d = `M ${e.from.x} ${e.from.y} C ${midX} ${e.from.y}, ${midX} ${e.to.y}, ${e.to.x} ${e.to.y}`
+                  const midX = Math.round((e.from.x + e.to.x) / 2)
+                  const d = `M ${e.from.x} ${e.from.y} L ${midX} ${e.from.y} L ${midX} ${e.to.y} L ${e.to.x} ${e.to.y}`
                   return (
-                    <path
-                      key={i}
-                      d={d}
-                      className={'tech-edge' + (e.done ? ' done' : e.active ? ' active' : '')}
-                    />
+                    <g key={i}>
+                      <path
+                        d={d}
+                        className={'tech-edge' + (e.done ? ' done' : e.active ? ' active' : '')}
+                      />
+                      <circle
+                        cx={e.from.x}
+                        cy={e.from.y}
+                        r={3}
+                        className={'tech-joint' + (e.done ? ' done' : e.active ? ' active' : '')}
+                      />
+                      <circle
+                        cx={e.to.x}
+                        cy={e.to.y}
+                        r={3.2}
+                        className={'tech-joint' + (e.done ? ' done' : e.active ? ' active' : '')}
+                      />
+                    </g>
                   )
                 })}
               </svg>
@@ -461,25 +474,30 @@ export function TechTree({ g, open, send, startPlan }: Actions & { startPlan?: P
                     onClick={() => setSelected(id)}
                   >
                     <span className="tech-node-top">
-                      <span className="tech-tier-tag">T{pos.tier}</span>
+                      <span className="tech-tier-tag">STAGE 0{pos.tier}</span>
                       {done ? (
                         <span className="tech-state good">
                           <Check size={13} /> 已建 {n}%
                         </span>
                       ) : locked ? (
                         <span className="tech-state muted">
-                          <Lock size={12} /> 未解锁
+                          <Lock size={12} /> 待解锁
                         </span>
                       ) : ready ? (
-                        <span className="tech-state gold">可建造</span>
+                        <span className="tech-state gold">● 可建造</span>
                       ) : (
                         <span className="tech-state muted">缺材料</span>
                       )}
                     </span>
                     <strong className="tech-node-name">{plan.name}</strong>
                     <span className="tech-node-sub">
-                      {plan.guard ? `防御 +${plan.guard}` : plan.powered ? '需供电设施' : '生存设施'}
+                      {plan.guard ? `防线加固 +${plan.guard}` : plan.powered ? '供电工程设施' : '生存基础工程'}
                     </span>
+                    {done && (
+                      <span className="tech-node-dur" aria-hidden="true">
+                        <i style={{ width: `${Math.max(0, Math.min(100, n))}%` }} />
+                      </span>
+                    )}
                   </button>
                 )
               })}

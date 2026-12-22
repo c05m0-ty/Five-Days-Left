@@ -1,4 +1,5 @@
 import { equipped } from './combat'
+import { isDevice } from './devices'
 import { condition, shelfLife } from './homestead'
 import { items, type ItemId } from './items'
 import { bestBefore } from './nutrition'
@@ -59,6 +60,319 @@ export function restActualGain(g: Game, gain: { stamina: number; mind: number })
       full: g.hero.mind >= maxMind,
     },
   }
+}
+
+export type Footprint = readonly [w: number, h: number]
+
+const FOOTPRINT_3X2 = new Set<string>(['bike', 'T01', 'T06', 'P05'])
+const FOOTPRINT_3X1 = new Set<string>(['bow', 'chainsaw', 'solar'])
+const FOOTPRINT_2X3 = new Set<string>(['riotSuit', 'trekPack'])
+const FOOTPRINT_2X2 = new Set<string>([
+  'aid',
+  'medicine',
+  'satchel',
+  'schoolbag',
+  'backpack',
+  'hoodie',
+  'denim',
+  'coverall',
+  'motoSuit',
+  'rescueSuit',
+  'helmet',
+  'shield',
+  'rice',
+  'flour',
+  'grain',
+  'cereal',
+  'potato',
+  'jug',
+  'carton',
+  'pouch',
+  'bucket',
+  'fuel',
+  'brick',
+  'cement',
+  'iron',
+  'wire',
+  'cloth',
+  'foam',
+  'mesh',
+  'sandbag',
+  'blanket',
+  'pillow',
+  'puzzle',
+  'stove',
+  'generator',
+  'drone',
+  'P01',
+  'P02',
+  'W01',
+  'W03',
+  'W06',
+  'A04',
+  'A05',
+  'A06',
+  'F01',
+  'F02',
+  'F05',
+  'S06',
+  'T03',
+  'H01',
+  'H03',
+  'H04',
+])
+const FOOTPRINT_1X2 = new Set<string>([
+  'bottle',
+  'spring',
+  'sport',
+  'soda',
+  'tea',
+  'sparkling',
+  'blackTea',
+  'orangeJuice',
+  'sourPlum',
+  'freshMilk',
+  'appleJuice',
+  'milk',
+  'coconut',
+  'soy',
+  'cocoa',
+  'dishSoap',
+  'shampoo',
+  'toothpaste',
+  'candles',
+  'filter',
+  'sealant',
+  'led',
+  'iodine',
+  'alcohol',
+  'glucose',
+  'W04',
+  'S01',
+])
+const FOOTPRINT_2X1 = new Set<string>([
+  'crowbar',
+  'bat',
+  'axe',
+  'wrench',
+  'shovel',
+  'hammer',
+  'mallet',
+  'baton',
+  'racket',
+  'pan',
+  'wood',
+  'timber',
+  'pipe',
+  'cable',
+  'rope',
+  'bracket',
+  'bread',
+  'cookies',
+  'noodles',
+  'beef',
+  'beans',
+  'fish',
+  'lunchMeat',
+  'tuna',
+  'selfRice',
+  'jerky',
+  'crackers',
+  'vermicelli',
+  'corn',
+  'peanut',
+  'banana',
+  'book',
+  'magazine',
+  'journal',
+  'headphones',
+  'towel',
+  'wetWipes',
+  'tissue',
+  'liners',
+  'powerbank',
+  'radio',
+  'camera',
+  'manuscript',
+  'P04',
+  'W02',
+  'W05',
+  'A01',
+  'F03',
+  'F06',
+  'S02',
+  'S04',
+  'S05',
+  'M01',
+  'M02',
+  'M03',
+  'M05',
+  'M06',
+  'T02',
+  'T05',
+  'H02',
+])
+
+/** 4A-G: Physical multi-cell spatial footprint [width, height] inspired by Delta Force / Tarkov.
+ *  Ready for 4B data rule hookup without altering 4A gameplay capacity constraints. */
+export function getItemFootprint(id: ItemId): Footprint {
+  if (FOOTPRINT_3X2.has(id)) return [3, 2]
+  if (FOOTPRINT_3X1.has(id)) return [3, 1]
+  if (FOOTPRINT_2X3.has(id)) return [2, 3]
+  if (FOOTPRINT_2X2.has(id)) return [2, 2]
+  if (FOOTPRINT_1X2.has(id)) return [1, 2]
+  if (FOOTPRINT_2X1.has(id)) return [2, 1]
+  if (isDevice(id)) return [2, 1]
+  return [1, 1]
+}
+
+export interface PlacedGridItem<T> {
+  item: T
+  index: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface PackedGridPage<T> {
+  placements: PlacedGridItem<T>[]
+  emptyCoords: { x: number; y: number }[]
+  lockedCoords: { x: number; y: number }[]
+  usedSlots: number
+  capacitySlots: number
+}
+
+/** 4A-G: Deterministic 2D spatial matrix packer producing gap-free coordinate pages. */
+export function packGridPages<T extends { id: ItemId; footprint?: Footprint }>(
+  list: T[],
+  cols: number,
+  rows: number,
+  lockedSlots = 0
+): { pages: PackedGridPage<T>[]; totalUsedSlots: number } {
+  const safeCols = Math.max(2, cols)
+  const safeRows = Math.max(2, rows)
+  const usableCap = Math.max(1, safeCols * safeRows - Math.max(0, lockedSlots))
+
+  interface WorkingPage {
+    occ: boolean[][]
+    placements: PlacedGridItem<T>[]
+    used: number
+  }
+
+  const makePage = (lockCount: number): WorkingPage => {
+    const occ = Array.from({ length: safeRows }, () => Array(safeCols).fill(false))
+    let remLock = Math.max(0, Math.min(safeCols * safeRows - 1, lockCount))
+    for (let y = safeRows - 1; y >= 0 && remLock > 0; y--) {
+      for (let x = safeCols - 1; x >= 0 && remLock > 0; x--) {
+        occ[y][x] = true
+        remLock--
+      }
+    }
+    return { occ, placements: [], used: 0 }
+  }
+
+  const canFit = (occ: boolean[][], x: number, y: number, w: number, h: number) => {
+    if (x + w > safeCols || y + h > safeRows) return false
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        if (occ[y + dy][x + dx]) return false
+      }
+    }
+    return true
+  }
+
+  const mark = (occ: boolean[][], x: number, y: number, w: number, h: number) => {
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        occ[y + dy][x + dx] = true
+      }
+    }
+  }
+
+  const pages: WorkingPage[] = [makePage(lockedSlots)]
+  let totalUsedSlots = 0
+
+  list.forEach((entry, index) => {
+    const [rawW, rawH] = entry.footprint || getItemFootprint(entry.id)
+    let w = Math.min(rawW, safeCols)
+    let h = Math.min(rawH, safeRows)
+    if (w * h > usableCap) {
+      w = 1
+      h = 1
+    }
+
+    let placed = false
+    const tryPlaceOn = (pg: WorkingPage): boolean => {
+      for (let y = 0; y <= safeRows - h; y++) {
+        for (let x = 0; x <= safeCols - w; x++) {
+          if (canFit(pg.occ, x, y, w, h)) {
+            mark(pg.occ, x, y, w, h)
+            pg.placements.push({ item: entry, index, x, y, w, h })
+            pg.used += w * h
+            totalUsedSlots += w * h
+            return true
+          }
+        }
+      }
+      return false
+    }
+
+    // Try current last page first (preserves pagination flow while filling 2D gaps cleanly)
+    if (tryPlaceOn(pages[pages.length - 1])) {
+      placed = true
+    }
+    if (!placed) {
+      const nextPg = makePage(0)
+      if (!tryPlaceOn(nextPg)) {
+        // Fallback 1x1 if locked geometry prevented fit
+        mark(nextPg.occ, 0, 0, 1, 1)
+        nextPg.placements.push({ item: entry, index, x: 0, y: 0, w: 1, h: 1 })
+        nextPg.used += 1
+        totalUsedSlots += 1
+      }
+      pages.push(nextPg)
+    }
+  })
+
+  const finalized: PackedGridPage<T>[] = pages.map((pg, pageIdx) => {
+    const lockCount = pageIdx === 0 ? Math.max(0, Math.min(safeCols * safeRows - 1, lockedSlots)) : 0
+    const lockedSet = new Set<string>()
+    let rem = lockCount
+    for (let y = safeRows - 1; y >= 0 && rem > 0; y--) {
+      for (let x = safeCols - 1; x >= 0 && rem > 0; x--) {
+        lockedSet.add(`${x},${y}`)
+        rem--
+      }
+    }
+    const occupiedByItems = new Set<string>()
+    for (const p of pg.placements) {
+      for (let dy = 0; dy < p.h; dy++) {
+        for (let dx = 0; dx < p.w; dx++) {
+          occupiedByItems.add(`${p.x + dx},${p.y + dy}`)
+        }
+      }
+    }
+    const emptyCoords: { x: number; y: number }[] = []
+    const lockedCoords: { x: number; y: number }[] = []
+    for (let y = 0; y < safeRows; y++) {
+      for (let x = 0; x < safeCols; x++) {
+        const key = `${x},${y}`
+        if (occupiedByItems.has(key)) continue
+        if (lockedSet.has(key)) lockedCoords.push({ x, y })
+        else emptyCoords.push({ x, y })
+      }
+    }
+    return {
+      placements: pg.placements,
+      emptyCoords,
+      lockedCoords,
+      usedSlots: pg.used,
+      capacitySlots: safeCols * safeRows - lockCount,
+    }
+  })
+
+  return { pages: finalized, totalUsedSlots }
 }
 
 export interface ItemStatusMeta {
@@ -148,33 +462,49 @@ export interface WarehouseTierInfo {
   level: 1 | 2 | 3
   title: string
   subtitle: string
+  code: string
+  upgradeHint: string
+  cols: number
+  rows: number
   theme: 'tier-1' | 'tier-2' | 'tier-3'
 }
 
-/** 4A-G: Visual warehouse tier presentation (ready for 4B capacity rules without changing gameplay). */
+/** 4A-G: Visual warehouse tier presentation (distinct schematics & matrix grids, ready for 4B capacity rules). */
 export function warehouseTier(g: Game): WarehouseTierInfo {
   const builtCount = g.built.length
   const hasGarage = g.home.garage
   if (builtCount >= 6 || (hasGarage && builtCount >= 4)) {
     return {
       level: 3,
-      title: 'Lv.3 战术物资仓',
-      subtitle: '多区整备架 · 分类清晰',
+      title: 'Lv.3 战备地下物资仓',
+      subtitle: '重型钢构防潮分区 · 9×5 战术整备矩阵',
+      code: 'VAULT // SEC-LV3',
+      upgradeHint: '已达最高整备等级 · 恒温防潮储物层已启用',
+      cols: 9,
+      rows: 5,
       theme: 'tier-3',
     }
   }
   if (builtCount >= 2 || hasGarage) {
     return {
       level: 2,
-      title: 'Lv.2 加固储物架',
-      subtitle: '承重货架 · 便于检索',
+      title: 'Lv.2 加固防潮储物间',
+      subtitle: '承重金属货架 · 8×5 分区坐标网格',
+      code: 'FACILITY // REINFORCED-LV2',
+      upgradeHint: `再完成 ${Math.max(1, (hasGarage ? 4 : 6) - builtCount)} 项工程可升级至 Lv.3 战备地下物资仓`,
+      cols: 8,
+      rows: 5,
       theme: 'tier-2',
     }
   }
   return {
     level: 1,
-    title: 'Lv.1 基础储物架',
-    subtitle: '家用层架 · 常规收纳',
+    title: 'Lv.1 家用应急储物架',
+    subtitle: '木质临时层架 · 7×4 基础收纳矩阵',
+    code: 'STASH // BASIC-LV1',
+    upgradeHint: `再完成 ${Math.max(1, 2 - builtCount)} 项加固工程可升级至 Lv.2 加固防潮储物间`,
+    cols: 7,
+    rows: 4,
     theme: 'tier-1',
   }
 }

@@ -4,7 +4,9 @@ import { createGame } from '../src/game/engine'
 import {
   classifyFeedback,
   deliveryLabel,
+  getItemFootprint,
   orderArrivalLabel,
+  packGridPages,
   restActualGain,
   sortPerishables,
   warehouseTier,
@@ -71,4 +73,47 @@ test('UI-06 classifyFeedback marks key outcomes as rich with extracted tags and 
   const plainFb = classifyFeedback('已保存当前视图', 'info', 1)
   assert.equal(plainFb.isRich, false)
   assert.equal(plainFb.durationMs, 3000)
+})
+
+test('4A-G getItemFootprint and packGridPages pack multi-cell items without overlaps or holes', () => {
+  assert.deepEqual(getItemFootprint('nails'), [1, 1])
+  assert.deepEqual(getItemFootprint('bottle'), [1, 2])
+  assert.deepEqual(getItemFootprint('crowbar'), [2, 1])
+  assert.deepEqual(getItemFootprint('motoSuit'), [2, 2])
+
+  const sample = [
+    { id: 'motoSuit' as const },
+    { id: 'crowbar' as const },
+    { id: 'bottle' as const },
+    { id: 'nails' as const },
+    { id: 'rice' as const },
+    { id: 'backpack' as const },
+  ]
+  const { pages, totalUsedSlots } = packGridPages(sample, 5, 3, 2)
+  assert.equal(totalUsedSlots, 4 + 2 + 2 + 1 + 4 + 4)
+  assert.ok(pages.length >= 2)
+
+  for (const pg of pages) {
+    const seen = new Set<string>()
+    for (const p of pg.placements) {
+      for (let dy = 0; dy < p.h; dy++) {
+        for (let dx = 0; dx < p.w; dx++) {
+          const coord = `${p.x + dx},${p.y + dy}`
+          assert.equal(seen.has(coord), false, 'overlap at ' + coord)
+          seen.add(coord)
+        }
+      }
+    }
+    for (const e of pg.emptyCoords) {
+      const coord = `${e.x},${e.y}`
+      assert.equal(seen.has(coord), false)
+      seen.add(coord)
+    }
+    for (const l of pg.lockedCoords) {
+      const coord = `${l.x},${l.y}`
+      assert.equal(seen.has(coord), false)
+      seen.add(coord)
+    }
+    assert.equal(seen.size, 5 * 3, 'every coordinate in 5x3 matrix must be covered')
+  }
 })

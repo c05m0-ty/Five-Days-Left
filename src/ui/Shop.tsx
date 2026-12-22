@@ -467,8 +467,10 @@ export function Shop({
             selectedKey={selectedId}
             onSelect={(c) => setSelectedId(c.id)}
             columns="shop"
-            pageSize={12}
-            minSlots={8}
+            matrixCols={8}
+            matrixRows={3}
+            minSlots={16}
+            boardTag={online ? 'SUPPLY // 网上商城配给矩阵' : `COUNTER // ${shopName(g, shop)}现货矩阵`}
             ariaLabel={online ? '网上商城货架' : shopName(g, shop) + '货架'}
             emptyMessage="当前筛选条件下没有商品。"
           />
