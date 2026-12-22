@@ -7,6 +7,7 @@ import { IncidentContext, ExitReviewContext } from './ui/common'
 import { Passage, usePassage } from './ui/Passage'
 import { purchase, settleProfile, type Profile, type Tree, type Skill } from './game/growth'
 import { loadProfile, storeProfile } from './game/profileStorage'
+import { classifyFeedback } from './game/uiHelpers'
 import { useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { advance, createGame } from './game/engine'
 import type { Action, Game } from './game/state'
@@ -243,9 +244,10 @@ export function App({ checkpoint, leave }: { checkpoint?: Game; leave?: () => vo
     lastNotice.current = g.notice.id
     setFlash(g.notice)
     if (g.notice.tone === 'bad' || g.notice.tone === 'good') tone(g.notice.tone)
-    const timeout = window.setTimeout(() => setFlash(null), 3000)
+    const fb = classifyFeedback(g.notice.text, g.notice.tone, options.speed)
+    const timeout = window.setTimeout(() => setFlash(null), fb.durationMs)
     return () => clearTimeout(timeout)
-  }, [g?.notice?.id])
+  }, [g?.notice?.id, options.speed])
   useEffect(() => {
     if (g?.visit) {
       show(null)

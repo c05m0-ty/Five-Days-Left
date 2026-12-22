@@ -5,7 +5,7 @@ import { riskDiscount, familiarity } from '../game/jobs'
 import { storySources, searchArea } from '../game/economy'
 import { clueIds, medicalClues } from '../game/items'
 import { cargo, cargoSummary, packingCost, travelBlock } from '../game/transport'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import {
   Backpack,
   Check,
@@ -15,14 +15,16 @@ import {
   House,
   MapPin,
   MapPinned,
+  PackageOpen,
   Shield,
   Skull,
   Timer,
   Volume2,
   Zap,
 } from 'lucide-react'
+import { ItemGrid, type GridCellData } from './ItemGrid'
 import { placeInfo, type Site, weatherData } from '../game/world'
-import { entries, bagSize, describeCart, items, type ItemId } from '../game/items'
+import { entries, bagSize, items, type ItemId } from '../game/items'
 import { energyCost, journeyFor, routeNote, fmtMeters, type Way } from '../game/navigation'
 import { Planner, RouteMap } from './Journey'
 import { inCrisis, routeInfo, timeText, tripPlan, weapons } from '../game/rules'
@@ -285,7 +287,11 @@ export function Expedition({ g, send }: Actions) {
   const site = g.world.sites.find((s) => s.id === t.place)!
   const plan = tripPlan(g, site, t.route, t.weapon, t.steps)
   const journey = journeyFor(g, site, t.way)
-  const full = bagSize(t.bag) >= cargo(g, journey, t.bag).max
+  const cap = cargo(g, journey, t.bag)
+  const full = bagSize(t.bag) >= cap.max
+  const [selectedBag, setSelectedBag] = useState<ItemId | null>(null)
+  const [selectedGround, setSelectedGround] = useState<ItemId | null>(null)
+
   const blocked = !site.rooms
     ? '已搜空'
     : full
@@ -295,10 +301,83 @@ export function Expedition({ g, send }: Actions) {
         : g.hero.stamina < plan.stamina
           ? '体力不足'
           : ''
+
+  const bagCells: GridCellData[] = entries(t.bag).map(([item, n]) => ({
+    key: 'bag-' + item,
+    id: item,
+    qty: n,
+    usageHint: '已在随身背包中，撤离时将带回家',
+    actionHint: '拖至右侧或点击“放下”腾出格位',
+    draggable: true,
+    cellFooter: (
+      <button
+        type="button"
+        className="btn small"
+        aria-label={'放下' + items[item].name}
+        onClick={() => send({ type: 'drop', item })}
+      >
+        放下
+      </button>
+    ),
+  }))
+
+  const groundCells: GridCellData[] = entries(t.ground).map(([item, n]) => {
+    const c = packingCost(g, journey, t.bag, item)
+    const cannotPack = !!c.stop || c.time > g.seconds || c.energy > g.hero.stamina
+    const reason = c.stop
+      ? '需减载或车辆'
+      : c.time > g.seconds
+        ? '剩余时间不足'
+        : c.energy > g.hero.stamina
+          ? '体力不足'
+          : undefined
+    return {
+      key: 'ground-' + item,
+      id: item,
+      qty: n,
+      disabled: cannotPack,
+      disabledReason: reason,
+      badgeText: c.stop ? '超载' : duration(c.time),
+      badgeTone: c.stop ? 'danger' : 'info',
+      metaLines: [c.stop ? '状态：需减载或车辆' : `装包消耗：${duration(c.time)} · 体力 −${c.energy}`],
+      usageHint: '现场搜出/掉落物资，撤离后未装包将留在原地',
+      actionHint: cannotPack ? undefined : '拖入左侧背包或点击“装入”',
+      draggable: !cannotPack,
+      cellFooter: (
+        <button
+          type="button"
+          className={'btn small' + (!cannotPack ? ' primary' : '')}
+          disabled={cannotPack}
+          aria-label={'装入' + items[item].name}
+          onClick={() => send({ type: 'pack', item })}
+        >
+          装入
+        </button>
+      ),
+    }
+  })
+
+  const onDropToBag = (e: DragEvent<HTMLDivElement>) => {
+    const payload = e.dataTransfer.getData('text/plain')
+    if (payload.startsWith('ground:')) {
+      const id = payload.slice('ground:'.length) as ItemId
+      if (t.ground[id]) send({ type: 'pack', item: id })
+    }
+  }
+
+  const onDropToGround = (e: DragEvent<HTMLDivElement>) => {
+    const payload = e.dataTransfer.getData('text/plain')
+    if (payload.startsWith('bag:')) {
+      const id = payload.slice('bag:'.length) as ItemId
+      if (t.bag[id]) send({ type: 'drop', item: id })
+    }
+  }
+
   return (
     <Modal
       title={site.name + ' · 搜索中'}
       icon={Footprints}
+      size="lg"
       className="expedition"
       eyebrow={`现在 ${timeText(g.seconds)}　健康 ${g.hero.hp}　精神 ${g.hero.mind}　体力 ${g.hero.stamina}`}
       footer={
@@ -321,38 +400,64 @@ export function Expedition({ g, send }: Actions) {
         </div>
       </div>
       <p className="hint trip-note">
-        {routeNote(journeyFor(g, site, t.way))} · 已预留返程{t.focus ? ' · 定向搜寻' : ''}
+        {routeNote(journeyFor(g, site, t.way))} · 已预留返程{t.focus ? ' · 定向搜寻' : ''} · 支持点击按钮或左右拖动装包/放下
       </p>
-      <div className="backpack">
-        <h3>
-          <Backpack size={17} />
-          {cargoSummary(g, journey, t.bag)}
-        </h3>
-        <p>{describeCart(t.bag) || '还没找到物资。'}</p>
-        {!!bagSize(t.ground) && (
-          <div className="ground-items">
-            <p>待搬运。撤离后会留在原地。</p>
-            {entries(t.ground).map(([item, n]) => {
-              const c = packingCost(g, journey, t.bag, item)
-              return (
-                <button
-                  className="btn small"
-                  key={item}
-                  disabled={!!c.stop || c.time > g.seconds || c.energy > g.hero.stamina}
-                  onClick={() => send({ type: 'pack', item })}
-                >
-                  装入{items[item].name} ×{n} · {c.stop ? '需减载或车辆' : duration(c.time) + '，体力 ' + c.energy}
-                </button>
-              )
-            })}
-            {entries(t.bag).map(([item]) => (
-              <button key={item} className="quiet" onClick={() => send({ type: 'drop', item })}>
-                放下{items[item].name}
-              </button>
-            ))}
+
+      {/* 4A-G Dual-Panel Scavenging Grid: Left = Backpack, Right = Site Loot / Drops */}
+      <div className="scavenge-split">
+        <section className="scavenge-pane" aria-label="随身背包">
+          <div className="scavenge-pane-head">
+            <h3>
+              <Backpack size={17} />
+              随身背包
+            </h3>
+            <small>{cargoSummary(g, journey, t.bag)}</small>
           </div>
-        )}
+          <ItemGrid
+            cells={bagCells}
+            selectedKey={selectedBag ? 'bag-' + selectedBag : null}
+            onSelect={(c) => setSelectedBag(c.id)}
+            columns="compact"
+            pageSize={12}
+            minSlots={Math.min(12, Math.max(6, cap.max))}
+            ariaLabel="搜索背包网格"
+            emptyMessage="背包空空如也"
+            draggable
+            onDragStartCell={(c, e) => {
+              e.dataTransfer.setData('text/plain', 'bag:' + c.id)
+              e.dataTransfer.effectAllowed = 'move'
+            }}
+            onDropContainer={onDropToBag}
+          />
+        </section>
+
+        <section className="scavenge-pane" aria-label="现场物资与掉落">
+          <div className="scavenge-pane-head">
+            <h3>
+              <PackageOpen size={17} />
+              现场物资 / 掉落
+            </h3>
+            <small>{bagSize(t.ground) ? `待搬运 ${bagSize(t.ground)} 件（撤离后留原地）` : '暂无散落物资'}</small>
+          </div>
+          <ItemGrid
+            cells={groundCells}
+            selectedKey={selectedGround ? 'ground-' + selectedGround : null}
+            onSelect={(c) => setSelectedGround(c.id)}
+            columns="compact"
+            pageSize={12}
+            minSlots={6}
+            ariaLabel="现场掉落网格"
+            emptyMessage="当前没有待搬运物资，可继续深入搜索。"
+            draggable
+            onDragStartCell={(c, e) => {
+              e.dataTransfer.setData('text/plain', 'ground:' + c.id)
+              e.dataTransfer.effectAllowed = 'move'
+            }}
+            onDropContainer={onDropToGround}
+          />
+        </section>
       </div>
+
       {blocked ? (
         <p className="hint">{blocked}，先带着现有物资回家。</p>
       ) : (

@@ -209,6 +209,28 @@ export function HomeScene({ g, open, send, showMap, room, motion, paused }: Prop
         </div>
         <div className="room-dusk" aria-hidden />
         <span className="room-atmosphere" data-weather={g.weather} />
+        {(room === 'living' || room === 'studio') &&
+          (g.weather === 'rain' || g.weather === 'fog' || g.weather === 'heat') && (
+            <span
+              className={`window-${g.weather}-overlay`}
+              aria-hidden
+              style={
+                room === 'living'
+                  ? {
+                      left: a.window[0] / 3.84 + '%',
+                      top: a.window[1] / 2.56 + '%',
+                      width: a.window[2] / 3.84 + '%',
+                      height: a.window[3] / 2.56 + '%',
+                    }
+                  : {
+                      left: a.bedWindow / 3.84 + '%',
+                      top: (46 / 256) * 100 + '%',
+                      width: (66 / 384) * 100 + '%',
+                      height: (60 / 256) * 100 + '%',
+                    }
+              }
+            />
+          )}
         {effects && (
           <span className={'room-effect ' + effects} aria-hidden title={findScene(event!).title}>
             <i />
@@ -231,12 +253,12 @@ export function HomeScene({ g, open, send, showMap, room, motion, paused }: Prop
             )}
             {pin('沙发小憩', Armchair, 38, 57, base('rest'), '休息、翻找物资或蓄水', 23, 22)}
             {pin(
-              post ? '生存目标' : '网上购物',
+              post ? '生存目标' : '电脑桌',
               post ? ClipboardList : Laptop,
               a.desk / 3.84,
               43,
               post ? { kind: 'goals' } : { kind: 'shop', shop: 'online' },
-              '使用桌上的电脑',
+              post ? '查看生存目标' : '使用电脑网购下单',
               18,
               23
             )}

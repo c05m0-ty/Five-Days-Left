@@ -103,9 +103,30 @@ export function outsideCount(g: Game) {
   return Math.min(9, 1 + Math.floor(nightThreat(g).high / 4) + (g.event?.id === 'shadow' ? 3 : 0))
 }
 function windowFigures(p: Pixel, g: Game, x: number, y: number, w: number, h: number) {
+  const c = p.c
+  // UI-09: Render weather outside indoor windows (rain streaks, fog haze, heat glare)
+  if (g.weather === 'rain' || g.weather === 'fog' || g.weather === 'heat') {
+    c.save()
+    c.beginPath()
+    c.rect(x, y, w, h)
+    c.clip()
+    if (g.weather === 'rain') {
+      p.box(x, y, w, h, '#203b525c')
+      for (let i = -h; i < w + h; i += 10) {
+        p.line(x + i, y, x + i - 14, y + h, '#a8dbf075', 1)
+      }
+      p.box(x, y + h - 4, w, 4, '#79a8be66')
+    } else if (g.weather === 'fog') {
+      p.box(x, y, w, h, '#d7e3de54')
+      p.box(x, y + h * 0.45, w, h * 0.55, '#c2d1cc42')
+    } else if (g.weather === 'heat') {
+      p.box(x, y, w, h, '#ffd2753d')
+      p.box(x, y, w, h * 0.35, '#fff0b844')
+    }
+    c.restore()
+  }
   const n = outsideCount(g)
   if (!n) return
-  const c = p.c
   c.save()
   c.beginPath()
   c.rect(x, y, w, h)

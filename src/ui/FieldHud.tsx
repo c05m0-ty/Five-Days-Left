@@ -28,11 +28,12 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { armorPoints, equipped, infectionRisk } from '../game/combat'
 import { condition } from '../game/homestead'
 import { dayText, capacity, inCrisis, maxGuard, nightThreat, rationNeed, readiness, incoming } from '../game/rules'
-import { armorIds, packIds, items, weaponIds } from '../game/items'
+import { armorIds, packIds, items, weaponIds, type ItemId } from '../game/items'
+import { itemStatusMeta } from '../game/uiHelpers'
 import { findScene } from '../game/events'
 import { duration } from '../game/time'
 import { regions, weatherData, perks } from '../game/world'
@@ -42,6 +43,7 @@ import type { Game } from '../game/state'
 import { RoomTabs } from './HomeScene'
 import type { Room } from '../art/interior'
 import { ItemIcon } from './icons'
+import { ItemGrid, type GridCellData } from './ItemGrid'
 import { currentArea } from '../game/areas'
 
 export function Incident({ g, send }: Pick<Actions, 'g' | 'send'>) {
@@ -94,86 +96,165 @@ export function InfectionControl({ g, send }: Pick<Actions, 'g' | 'send'>) {
   )
 }
 export function Gear({ g, open, send }: Actions) {
-  const groups = [
-    { title: '防护服', slot: 'suit', ids: armorIds, Icon: Shirt },
-    { title: '背包', slot: 'bag', ids: packIds, Icon: Backpack },
-    { title: '武器架', slot: null, ids: weaponIds, Icon: Shield },
-  ] as const
+  const allGearIds = useMemo(() => {
+    const owned = [...armorIds, ...packIds, ...weaponIds].filter((k) => !!g.inventory[k])
+    return owned
+  }, [g.inventory])
+
+  const [order, setOrder] = useState<ItemId[]>([])
+  const [selectedId, setSelectedId] = useState<ItemId | null>(() => allGearIds[0] || null)
+  const [draggedId, setDraggedId] = useState<ItemId | null>(null)
+
+  const orderedIds = useMemo(() => {
+    const kept = order.filter((id) => allGearIds.includes(id))
+    const added = allGearIds.filter((id) => !kept.includes(id))
+    return [...kept, ...added]
+  }, [order, allGearIds])
+
+  const activeId = selectedId && orderedIds.includes(selectedId) ? selectedId : orderedIds[0] || null
+  const cap = capacity(g)
+
+  const slotOf = (id: ItemId): 'suit' | 'bag' | null =>
+    armorIds.includes(id as (typeof armorIds)[number])
+      ? 'suit'
+      : packIds.includes(id as (typeof packIds)[number])
+        ? 'bag'
+        : null
+
+  const cells: GridCellData[] = orderedIds.map((id) => {
+    const item = items[id]
+    const dur = condition(g, id)
+    const slot = slotOf(id)
+    const isEq = !!(slot && equipped(g, slot) === id)
+    const meta = itemStatusMeta(g, id)
+    return {
+      key: id,
+      id,
+      qty: g.inventory[id] || 0,
+      equipped: isEq,
+      badgeText: isEq ? '已装备' : dur < 40 ? (dur === 0 ? '已损坏' : `耐久 ${dur}%`) : meta.badgeText,
+      badgeTone: isEq ? 'good' : dur < 40 ? 'danger' : meta.badgeTone,
+      warningBanner: meta.warningBanner,
+      metaLines: [
+        `耐久：${dur}%`,
+        slot === 'suit'
+          ? `护甲：${armorPoints(g, id)} / ${item.armor}`
+          : slot === 'bag'
+            ? `搜索容量：${item.slots} 格`
+            : `防身：${item.power} · 噪声 +${item.noise}`,
+      ],
+      usageHint: slot ? (isEq ? '当前已装备' : '可点击装备或拖动整理格位') : '外出搜索前可选择携带',
+      actionHint: slot ? '双击快速装备/卸下' : '拖动调整格位',
+      draggable: true,
+    }
+  })
+
+  const handleDropReorder = (targetIndex: number, e: DragEvent<HTMLElement>) => {
+    const fromId = (e.dataTransfer.getData('text/plain') || draggedId) as ItemId | null
+    if (!fromId || !orderedIds.includes(fromId)) return
+    const next = orderedIds.filter((id) => id !== fromId)
+    next.splice(Math.min(targetIndex, next.length), 0, fromId)
+    setOrder(next)
+    setDraggedId(null)
+  }
+
+  const activeItem = activeId ? items[activeId] : null
+  const activeSlot = activeId ? slotOf(activeId) : null
+  const activeDur = activeId ? condition(g, activeId) : 0
+  const activeEquipped = !!(activeId && activeSlot && equipped(g, activeSlot) === activeId)
+
   return (
     <Modal
       title="随身装备"
+      size="lg"
       className="gear-modal"
-      eyebrow={'护甲 ' + armorPoints(g) + '　·　基础携带 ' + capacity(g) + ' 格'}
+      eyebrow={`护甲 ${armorPoints(g)}　·　携带容量 ${cap} 格　·　装备 ${orderedIds.length} 件`}
       icon={Backpack}
       close={() => open(null)}
     >
       <InfectionControl {...{ g, send }} />
       {g.visit && <p className="hint">外出时可处理伤口。更换防护服、背包和备用装备请先回家。</p>}
-      {groups.map(({ title, slot, ids, Icon }) => {
-        const owned = ids.filter((k) => !!g.inventory[k])
-        return (
-          <section className="gear-type" key={title}>
-            <h3>
-              <Icon size={18} />
-              {title}
-              <small>
-                {!slot ? '在搜索前选择武器' : slot === 'suit' ? '先吸收伤害，破损后才扣健康' : '等级越高，可用格越多'}
-              </small>
-            </h3>
-            {!owned.length ? (
-              <p className="hint">
-                {!slot
-                  ? '没有可用武器。'
-                  : '尚未持有。可在' + (slot === 'bag' ? '市场' : '五金店') + '、网购或外出搜索中获取。'}
-              </p>
-            ) : (
-              owned.map((id) => {
-                const i = items[id],
-                  n = condition(g, id),
-                  active = slot && equipped(g, slot) === id
-                return (
-                  <article key={id} className={active ? 'equipped' : ''}>
-                    <ItemIcon id={id} />
-                    <div>
-                      <b>{i.name}</b>{' '}
-                      <small>
-                        {i.spec}　{n}% 耐久{(g.inventory[id] || 0) > 1 ? ` · 备用 ${g.inventory[id]! - 1} 件` : ''}
-                      </small>
-                      <p>
-                        {i.armor
-                          ? '护甲 ' + armorPoints(g, id) + ' / ' + i.armor
-                          : i.slots
-                            ? '容量 ' + i.slots + ' 格'
-                            : i.text}
-                      </p>
-                      <meter min={0} max={100} value={n} aria-label={i.name + '耐久度'} />
-                    </div>
-                    {!n && (g.inventory[id] || 0) > 1 ? (
-                      <button
-                        className="btn small"
-                        disabled={!!g.visit}
-                        onClick={() => send({ type: 'replaceGear', item: id })}
-                      >
-                        换备用
-                      </button>
-                    ) : (
-                      slot && (
-                        <button
-                          className={'btn small' + (active ? ' gold' : '')}
-                          disabled={!!g.visit || (!active && !n)}
-                          onClick={() => send({ type: 'equip', slot, item: active ? null : id })}
-                        >
-                          {active ? '卸下' : n ? '装备' : '已损坏'}
-                        </button>
-                      )
-                    )}
-                  </article>
+
+      <section className="gear-type" aria-label="随身装备网格">
+        <h3>
+          <Backpack size={18} />
+          背包与装备格
+          <small>
+            已用 {orderedIds.length} / {Math.max(cap, orderedIds.length)} 格 · 支持拖动整理格位
+          </small>
+        </h3>
+        <ItemGrid
+          cells={cells}
+          selectedKey={activeId}
+          onSelect={(c) => setSelectedId(c.id)}
+          onDoubleClick={(c) => {
+            if (g.visit) return
+            const slot = slotOf(c.id)
+            if (!slot) return
+            const eq = equipped(g, slot) === c.id
+            if (!eq && !condition(g, c.id)) return
+            send({ type: 'equip', slot, item: eq ? null : c.id })
+          }}
+          pageSize={18}
+          minSlots={Math.max(12, Math.min(18, cap))}
+          lockedSlots={Math.max(0, 12 - cap)}
+          ariaLabel="随身装备网格"
+          emptyMessage="尚未持有防护服、背包或武器。可在市场、五金店、网购或外出搜索中获取。"
+          draggable
+          onDragStartCell={(c, e) => {
+            setDraggedId(c.id)
+            e.dataTransfer.setData('text/plain', c.id)
+            e.dataTransfer.effectAllowed = 'move'
+          }}
+          onDropCell={handleDropReorder}
+        />
+
+        {activeId && activeItem && (
+          <div className="tac-detail-bar">
+            <div className="tac-detail-info">
+              <ItemIcon id={activeId} />
+              <div>
+                <b>
+                  {activeItem.name}{' '}
+                  <small>
+                    {activeItem.spec} · 耐久 {activeDur}%
+                    {(g.inventory[activeId] || 0) > 1 ? ` · 备用 ${g.inventory[activeId]! - 1} 件` : ''}
+                  </small>
+                </b>
+                <p>
+                  {activeItem.armor
+                    ? `护甲 ${armorPoints(g, activeId)} / ${activeItem.armor} · 先吸收伤害，破损后才扣健康`
+                    : activeItem.slots
+                      ? `搜索容量 ${activeItem.slots} 格 · 装备生效`
+                      : activeItem.text}
+                </p>
+              </div>
+            </div>
+            <div className="tac-detail-actions">
+              {!activeDur && (g.inventory[activeId] || 0) > 1 ? (
+                <button
+                  className="btn small primary"
+                  disabled={!!g.visit}
+                  onClick={() => send({ type: 'replaceGear', item: activeId })}
+                >
+                  换备用
+                </button>
+              ) : (
+                activeSlot && (
+                  <button
+                    className={'btn small' + (activeEquipped ? ' gold' : ' primary')}
+                    disabled={!!g.visit || (!activeEquipped && !activeDur)}
+                    onClick={() => send({ type: 'equip', slot: activeSlot, item: activeEquipped ? null : activeId })}
+                  >
+                    {activeEquipped ? '卸下' : activeDur ? '装备' : '已损坏'}
+                  </button>
                 )
-              })
-            )}
-          </section>
-        )
-      })}
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
       {!g.visit && (
         <div className="row wrap">
           <button className="btn" onClick={() => open({ kind: 'base', tab: 'workshop', section: 'tools' })}>
@@ -194,6 +275,7 @@ export function Gear({ g, open, send }: Actions) {
 function Chip({
   Icon,
   label,
+  shortLabel,
   value,
   help,
   percent = 100,
@@ -203,6 +285,7 @@ function Chip({
 }: {
   Icon: LucideIcon
   label: string
+  shortLabel?: string
   value: ReactNode
   help: string
   percent?: number
@@ -212,7 +295,8 @@ function Chip({
 }) {
   return (
     <button className="field-chip" aria-label={label} style={cssVars({ '--chip': color })} onClick={act}>
-      {children || <Icon size={20} />}
+      {children || <Icon size={21} />}
+      {shortLabel && <span className="chip-label">{shortLabel}</span>}
       <b>{value}</b>
       <i>
         <em style={{ width: Math.min(100, Math.max(0, percent)) + '%' }} />
@@ -233,9 +317,12 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
   const need = rationNeed(g, 'full'),
     guard = maxGuard(g),
     danger = nightThreat(g)
-  const details = () => open({ kind: 'status' })
+  const openStatus = (focus: 'overview' | 'hp' | 'stamina' | 'mind' = 'overview') => () =>
+    open({ kind: 'status', focus })
   const openPanel = (panel: Panel) => () =>
-    g.visit && panel.kind !== 'gear' && panel.kind !== 'guide' ? details() : open(panel)
+    g.visit && panel.kind !== 'gear' && panel.kind !== 'guide' && panel.kind !== 'status'
+      ? open({ kind: 'status', focus: 'overview' })
+      : open(panel)
   const bag = equipped(g, 'bag')
   if (!right)
     return (
@@ -245,39 +332,43 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
           value={h.name}
           help={h.age + ' 岁 · ' + perks[h.perk].name + '。' + perks[h.perk].text}
           Icon={ScanEye}
-          act={details}
+          act={openStatus('overview')}
         >
           <Portrait hero={h} />
         </Chip>
         <Chip
           label="健康"
+          shortLabel="健康"
           Icon={HeartPulse}
           value={h.hp}
           percent={h.hp}
-          help={h.hp + ' / 100　' + (g.infection ? '感染待处理' : '伤口 ' + g.wounds + ' 次')}
-          act={openPanel({ kind: 'gear' })}
+          help={h.hp + ' / 100　' + (g.infection ? '感染待处理' : '伤口 ' + g.wounds + ' 次') + ' · 点击查看药品'}
+          act={openStatus('hp')}
           color="#f0846b"
         />
         <Chip
           label="体力"
+          shortLabel="体力"
           Icon={Zap}
           value={h.stamina}
           percent={(h.stamina / n.maxStamina) * 100}
-          help={h.stamina + ' / ' + n.maxStamina + '　次晨膳食加成 +' + n.bonus.stamina}
-          act={openPanel({ kind: 'base', tab: 'rest' })}
+          help={h.stamina + ' / ' + n.maxStamina + '　次晨膳食加成 +' + n.bonus.stamina + ' · 点击查看补给'}
+          act={openStatus('stamina')}
           color="#e5bd59"
         />
         <Chip
           label="精神"
+          shortLabel="精神"
           Icon={Brain}
           value={h.mind}
           percent={(h.mind / n.maxMind) * 100}
-          help={h.mind + ' / ' + n.maxMind + '　上限由前一天进食量决定'}
-          act={details}
+          help={h.mind + ' / ' + n.maxMind + '　上限由前一天进食量决定 · 点击查看调节物品'}
+          act={openStatus('mind')}
           color="#81c4cd"
         />
         <Chip
           label="进食"
+          shortLabel="进食"
           Icon={Utensils}
           value={post ? t.food + '/' + need.food : '正常'}
           percent={post ? (t.food * 100) / need.food : 100}
@@ -291,6 +382,7 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
         />
         <Chip
           label="护甲"
+          shortLabel="护甲"
           Icon={Shirt}
           value={armorPoints(g)}
           help={
@@ -310,6 +402,7 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
     <section className="field-rail right" aria-label="住所">
       <Chip
         label="食物储备"
+        shortLabel="食物"
         Icon={Wheat}
         value={status.food}
         percent={(status.food * 100) / status.goal.food}
@@ -318,6 +411,7 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
       />
       <Chip
         label="饮水储备"
+        shortLabel="饮水"
         Icon={Droplets}
         value={status.water}
         percent={(status.water * 100) / status.goal.water}
@@ -327,6 +421,7 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
       />
       <Chip
         label="住所防御"
+        shortLabel="防御"
         Icon={Shield}
         value={g.guard}
         percent={(g.guard * 100) / guard}
@@ -337,6 +432,7 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
       {post ? (
         <Chip
           label="今晚冲击"
+          shortLabel="冲击"
           Icon={Skull}
           value={danger.low + '–' + danger.high}
           help={(danger.wave ? '尸潮预警' : '游荡尸群') + ' · 噪声 ' + g.noise + '，防线被突破将进入守家战斗。'}
@@ -346,6 +442,7 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
       ) : (
         <Chip
           label="备灾清单"
+          shortLabel="可撑"
           Icon={ClipboardList}
           value={status.days + '天'}
           help={'现有储备约可维持 ' + status.days + ' 天。查看施工备料清单。'}
@@ -355,6 +452,7 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
       {!post ? (
         <Chip
           label="在途订单"
+          shortLabel="在途"
           Icon={PackageOpen}
           value={g.orders.length}
           help={g.orders.length + ' 批在途，爆发时物流中断。'}
@@ -364,16 +462,18 @@ export function Rail({ g, open, right = false }: { g: Game; open: Actions['open'
       ) : (
         <Chip
           label="行动记录"
+          shortLabel="日志"
           Icon={NotebookText}
-          value="日志"
+          value={g.log.length}
           help={g.log[0]?.text || '查看日记'}
           act={openPanel({ kind: 'guide', tab: 'log' })}
         />
       )}
       <Chip
         label="生存目标"
+        shortLabel="目标"
         Icon={Flag}
-        value={readyToFinish(g) ? '达成' : '目标'}
+        value={readyToFinish(g) ? '达成' : '进度'}
         help={readyToFinish(g) ? '已满足地区结局，点击完成' : '查看本局可用的胜利方式和进度'}
         act={openPanel({ kind: 'goals' })}
       />
@@ -470,16 +570,13 @@ export function LocationEnd({ g, open, map, setMap, send }: Actions & { map: boo
     </>
   )
 }
-export function ReturnControls({ g, send }: Actions) {
+export function ReturnControls({ g }: Actions) {
   const site = g.world.sites.find((s) => s.id === g.visit?.place)!
   return (
     <div className="local-foot">
       <span>
         <DoorOpen size={16} /> {site.name}　已预留返程
       </span>
-      <button className="btn small" disabled={!g.visit?.area} onClick={() => send({ type: 'enter', area: null })}>
-        返回分区地图
-      </button>
       <span>{inCrisis(g) ? '可搜索 ' + site.rooms + ' 处' : '踩点 ' + (g.survey[site.id]?.length || 0) + ' 区'}</span>
     </div>
   )

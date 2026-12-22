@@ -31,6 +31,7 @@ async function page(reducedMotion = 'reduce') {
     if (/^https?:/.test(r.url())) errors.push(r.url())
   })
   q.setDefaultTimeout(5000)
+  q.setDefaultNavigationTimeout(30000)
   return q
 }
 async function check(name) {

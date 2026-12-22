@@ -1,3 +1,4 @@
+import { sortPerishables } from '../game/uiHelpers'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   BatteryCharging,
@@ -127,21 +128,36 @@ function Summary({ g, tab }: { g: Game; tab: SectionKey }) {
           <p>移动电源和手摇电仅供低压设备。交流电器需要户外储能电源、燃油发电机，或蓄电池和逆变器。</p>
         </>
       )
-    case 'kitchen':
+    case 'kitchen': {
+      const sorted = sortPerishables(
+        Object.entries(b.fresh)
+          .filter(([id]) => g.inventory[id as keyof typeof g.inventory])
+          .map(([id, days]) => ({ id: id as keyof typeof items, days: days || [] }))
+      )
       return (
         <>
           <strong>
             干粮与密封口粮 {b.sealed} 份　已开封纹路袋余 {b.bags} 只
           </strong>
-          <p>保温 {b.cold} 天。灾后生鲜会变质，先用临期品，再拆耐储藏食品。密封和烘干都不会增加总份数。</p>
-          <p>
-            {Object.entries(b.fresh)
-              .filter(([id]) => g.inventory[id as keyof typeof g.inventory])
-              .map(([id, days]) => items[id as keyof typeof items].name + '约 ' + Math.min(...days!) + ' 天')
-              .join(' · ') || '没有易腐食品。'}
-          </p>
+          <p>保温 {b.cold} 天。灾后生鲜会变质，按剩余天数升序排列，先用临期品，再拆耐储藏食品。</p>
+          {sorted.length ? (
+            <div className="perishable-list" aria-label="易腐食品保质期排序">
+              {sorted.map(({ entry, minDays }) => (
+                <span
+                  key={entry.id}
+                  className={'perishable-chip' + (minDays <= 1 ? ' urgent' : minDays <= 2 ? ' warn' : '')}
+                >
+                  <b>{items[entry.id].name}</b>
+                  <span>{minDays <= 1 ? '临期 1天' : `剩 ${minDays} 天`}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p>没有易腐食品。</p>
+          )}
         </>
       )
+    }
     case 'security':
       return (
         <>

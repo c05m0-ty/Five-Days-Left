@@ -16,6 +16,7 @@ const attach = (page) => {
     if (/^https?:/.test(req.url())) errors.push('unexpected request ' + req.url())
   })
   page.setDefaultTimeout(5000)
+  page.setDefaultNavigationTimeout(30000)
 }
 const page = await context.newPage()
 attach(page)

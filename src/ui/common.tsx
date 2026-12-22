@@ -3,7 +3,19 @@ import type { PlanId } from '../game/items'
 import type { SectionKey } from '../game/operations'
 import { duration } from '../game/time'
 import { createContext, useContext, useEffect, useRef, type ReactNode, type CSSProperties } from 'react'
-import { Dices, Timer, X, Zap, type LucideIcon } from 'lucide-react'
+import {
+  AlertTriangle,
+  Dices,
+  Hammer,
+  PackageCheck,
+  ShoppingBag,
+  Sparkles,
+  Timer,
+  X,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react'
+import { classifyFeedback } from '../game/uiHelpers'
 import { perks, type Hero, type PlaceId } from '../game/world'
 import { type Action, type Game, type Shop } from '../game/state'
 import type { Way } from '../game/navigation'
@@ -22,9 +34,9 @@ export type Panel =
     }
   | { kind: 'place'; place: PlaceId }
   | { kind: 'guide'; tab?: 'play' | 'items' | 'log' }
+  | { kind: 'status'; focus?: 'overview' | 'hp' | 'stamina' | 'mind' }
   | {
       kind:
-        | 'status'
         | 'gear'
         | 'localJob'
         | 'searchZone'
@@ -54,12 +66,41 @@ export const IncidentContext = createContext<ReactNode>(null)
 export const NoticeContext = createContext<Game['notice']>(null)
 export function Notification() {
   const n = useContext(NoticeContext)
-  return (
-    n && (
+  if (!n) return null
+  const fb = classifyFeedback(n.text, n.tone)
+  const Icon =
+    fb.kind === 'build'
+      ? Hammer
+      : fb.kind === 'trade'
+        ? ShoppingBag
+        : fb.kind === 'loot'
+          ? PackageCheck
+          : fb.kind === 'warn'
+            ? AlertTriangle
+            : Sparkles
+  if (!fb.isRich) {
+    return (
       <div className={'notification ' + n.tone} key={n.id} role="status">
         {n.text}
       </div>
     )
+  }
+  return (
+    <div className={'notification rich ' + n.tone} key={n.id} role="status">
+      <span className="notice-icon" aria-hidden="true">
+        <Icon size={17} />
+      </span>
+      <span className="notice-body">
+        <span className="notice-text">{n.text}</span>
+        {fb.tags.length > 0 && (
+          <span className="notice-tags">
+            {fb.tags.map((tag) => (
+              <em key={tag}>{tag}</em>
+            ))}
+          </span>
+        )}
+      </span>
+    </div>
   )
 }
 export function Section({ title, right, icon: Icon }: { title: string; right?: ReactNode; icon?: LucideIcon }) {
@@ -76,12 +117,17 @@ export function Section({ title, right, icon: Icon }: { title: string; right?: R
 export function Cost({ time, energy }: { time: number; energy?: number }) {
   return (
     <span className="cost">
-      <Timer size={14} />
-      {duration(time)}
+      <span className="cost-part">
+        耗时 <Timer size={14} /> {duration(time)}
+      </span>
       {!!energy && (
         <>
-          <Zap size={14} />
-          {energy}
+          <span className="cost-sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="cost-part">
+            体力 <Zap size={14} /> −{energy}
+          </span>
         </>
       )}
     </span>

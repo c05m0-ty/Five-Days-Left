@@ -10,6 +10,7 @@ import './styles/navigation.css'
 import './styles/second.css'
 import './styles/launch.css'
 import './styles/third.css'
+import './styles/grid.css'
 
 const root = createRoot(document.getElementById('root')!)
 if (import.meta.env.MODE === 'review') {

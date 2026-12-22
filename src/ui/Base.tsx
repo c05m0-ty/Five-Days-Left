@@ -1,318 +1,41 @@
-import { guardPercent } from '../game/defense'
-import { branches, buildBlock, recipe, requires, integrity, serviceable } from '../game/construction'
-import { bestBefore } from '../game/nutrition'
-import { condition, shelfLife } from '../game/homestead'
-import { equipped } from '../game/combat'
-import { InfectionControl } from './FieldHud'
-import { duration } from '../game/time'
-import { Workshop } from './Workshop'
-import { groupKey, type SectionKey } from '../game/operations'
-import { devices, isDevice, type DeviceId } from '../game/devices'
-import { onSite } from '../game/homestead'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  ArrowUpRight,
-  BatteryCharging,
   BedDouble,
-  Check,
   Droplets,
   Hammer,
   House,
   PackageSearch,
   Search,
-  Shield,
   ShoppingCart,
   Timer,
   Warehouse,
   Wrench,
-  Zap,
 } from 'lucide-react'
-import { entries, items, planIds, projects, physicalUnit, describeBag, type ItemId, type PlanId } from '../game/items'
-import {
-  workCost,
-  has,
-  inCrisis,
-  isActive,
-  itemHealth,
-  maxGuard,
-  powered,
-  repairAmounts,
-  restGain,
-  restLimit,
-  supply,
-  timeText,
-} from '../game/rules'
-import { shopIds, type Game } from '../game/state'
-import { PREP_DAYS } from '../game/world'
+import { devices, isDevice, type DeviceId } from '../game/devices'
+import { onSite, shelfLife } from '../game/homestead'
+import { categories, entries, items, planIds, projects, type Category, type ItemId, type PlanId } from '../game/items'
+import { bestBefore } from '../game/nutrition'
+import { groupKey, type SectionKey } from '../game/operations'
+import { inCrisis, itemHealth, maxGuard, restGain, restLimit, supply, timeText } from '../game/rules'
+import { itemStatusMeta, restActualGain, warehouseTier } from '../game/uiHelpers'
 import { Cost, Modal, Tabs, type Actions } from './common'
-import { ItemBrowser } from './ItemBrowser'
-import { PixelIcon } from './icons'
+import { InfectionControl } from './FieldHud'
+import { ItemGrid, WarehouseTierBar, type GridCellData } from './ItemGrid'
+import { TechTree } from './TechTree'
+import { Workshop } from './Workshop'
+import { ItemIcon, PixelIcon } from './icons'
+
 type BaseTab = 'inventory' | 'build' | 'rest' | 'workshop'
-type PlanTab = 'all' | 'ready' | 'defense' | 'utility' | 'done'
-
-function source(g: Game, id: ItemId) {
-  return shopIds.find((k) => g.shops[k].offers.some((o) => o.id === id && o.count && o.wait + g.day < PREP_DAYS))
-}
-
-function Construction({ g, open, send, startPlan }: Actions & { startPlan?: PlanId }) {
-  const [target, focus] = useState<PlanId | null>(startPlan || null)
-  const [filter, setFilter] = useState<PlanTab>('all')
-  const can = (k: PlanId) => !buildBlock(g, k)
-  const score = (k: PlanId) => (has(g, k) ? 2 : can(k) ? 0 : 1)
-  const list = planIds
-    .filter((k) => {
-      if (target) return k === target
-      if (filter === 'done') return has(g, k)
-      if (filter === 'ready') return can(k)
-      if (filter === 'defense') return !!projects[k].guard
-      if (filter === 'utility') return !projects[k].guard
-      return true
-    })
-    .sort((a, b) => score(a) - score(b))
-  const post = inCrisis(g)
-  const missingHp = maxGuard(g) - g.guard
-  const repairs = (Object.keys(repairAmounts) as ItemId[]).filter((id) => g.inventory[id])
-  const repairTime = workCost(g, 'repair').time
-  return (
-    <div className="construction">
-      {missingHp > 0 && (
-        <div className="repair-strip">
-          <div className="row">
-            <Wrench size={16} />
-            <b>修缮房屋</b>
-            <span>缺损 {missingHp} 点</span>
-            <Cost time={repairTime} energy={5} />
-          </div>
-          {repairs.length ? (
-            <div className="row wrap">
-              {repairs.map((id) => (
-                <button
-                  key={id}
-                  className="btn small"
-                  disabled={workCost(g, 'repair', id).time > g.seconds || g.hero.stamina < 5}
-                  onClick={() => send({ type: 'repair', item: id })}
-                >
-                  {items[id].name} ×1 · {duration(workCost(g, 'repair', id).time)}{' '}
-                  <b className="good">+{Math.min(repairAmounts[id]!, missingHp)}</b>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="hint">需要木板、砖块、胶带或钢板。五金店可能有。</p>
-          )}
-        </div>
-      )}
-      <div className="build-tree" aria-label="施工路线">
-        {branches.map((branch) => (
-          <div className="build-branch" key={branch.name}>
-            <b>{branch.name}</b>
-            {branch.levels.map((level, i) => (
-              <div key={i} className="build-tier">
-                {level.map((id) => (
-                  <button
-                    key={id}
-                    className={
-                      has(g, id)
-                        ? 'done'
-                        : requires[id] && !has(g, requires[id]!)
-                          ? 'locked'
-                          : can(id)
-                            ? 'available'
-                            : ''
-                    }
-                    aria-pressed={id === target}
-                    onClick={() => {
-                      focus(target === id ? null : id)
-                      setFilter('all')
-                    }}
-                    title={buildBlock(g, id) || '材料齐全'}
-                  >
-                    {has(g, id) ? <Check size={13} /> : <small>{i + 1}</small>}
-                    {projects[id].name}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="plan-tools">
-        <div className="categories">
-          {(
-            [
-              ['all', '全部'],
-              ['ready', '可建 ' + planIds.filter(can).length],
-              ['defense', '防御'],
-              ['utility', '生活'],
-              ['done', '已建 ' + g.built.length],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              aria-pressed={!target && filter === key}
-              key={key}
-              onClick={() => {
-                focus(null)
-                setFilter(key)
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <span className={'power ' + (powered(g) ? 'good' : '')}>
-          <BatteryCharging size={15} />
-          {powered(g) ? '已供电' : '无备用电源'}
-        </span>
-      </div>
-      <p className="hint">
-        {post ? '工坊可切换施工工具。' : '点击缺少的材料可跳到有货的商店。'} 监控、电台每晚各需 1 格。
-      </p>
-      <div className="item-grid plan-grid">
-        {list.map((k) => {
-          const plan = projects[k],
-            done = has(g, k),
-            ready = can(k)
-          const { need, swaps } = recipe(g, k)
-          const prior = requires[k]
-          const locked = prior && !has(g, prior)
-          const n = integrity(g, k)
-          const { time, energy, by, noise } = workCost(g, k)
-          const enough = g.seconds >= time && g.hero.stamina >= energy
-          return (
-            <article
-              key={k}
-              data-project={k}
-              className={'item-card project' + (ready ? ' ready' : '') + (done ? ' installed' : '')}
-            >
-              <div className="item-title">
-                <b>{plan.name}</b>
-                {!!plan.guard && (
-                  <span className="def">
-                    <Shield size={15} />
-                    防御 +{plan.guard}
-                  </span>
-                )}
-                {plan.powered && (
-                  <span className={(done ? isActive(g, k) : powered(g)) ? 'good' : 'bad'}>
-                    <Zap size={14} />
-                    {done && n === 0 ? '需维修' : (done ? isActive(g, k) : powered(g)) ? '有电' : '需供电'}
-                  </span>
-                )}
-              </div>
-              <p>{plan.desc}</p>
-              {!done && prior && (
-                <p className={locked ? 'gold' : 'good'}>
-                  前置 · {projects[prior].name}
-                  {locked ? '（未建）' : ' ✓'}
-                </p>
-              )}
-              {done ? (
-                <div className="installed-label">
-                  <Check size={16} />
-                  已建成 · 耐久 {n}%{' '}
-                  {n === 0 ? (
-                    <span className="bad">已停用</span>
-                  ) : (
-                    !isActive(g, k) && <span className="bad">尚未通电</span>
-                  )}
-                  {!!plan.guard && guardPercent(g, k) < 100 && <span>在上方修缮房屋可恢复防线耐久</span>}
-                  {serviceable(g, k) && n < 100 && (
-                    <button
-                      className="btn small"
-                      disabled={!g.inventory.parts || repairTime > g.seconds || g.hero.stamina < 5}
-                      onClick={() => send({ type: 'maintain', plan: k })}
-                    >
-                      保养 · 零件 ×1 <Cost time={repairTime} energy={5} />
-                    </button>
-                  )}
-                  {k === 'filter' && n < 30 && <span>在设施管理中更换滤芯</span>}
-                  {(k === 'bed' || k === 'curtains') && condition(g, k === 'bed' ? 'blanket' : 'cloth') < 100 && (
-                    <span>在设施管理的居家页缝补</span>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {swaps.map((s) => (
-                    <p key={s.from} className="swap">
-                      本局用 {describeBag(s.to)} 替代{items[s.from].name}
-                    </p>
-                  ))}
-                  <div className="recipe">
-                    {entries(need).map(([id, n]) => {
-                      const owned = g.inventory[id] || 0,
-                        missing = owned < n
-                      const store = missing && !post ? source(g, id) : null
-                      return (
-                        <button
-                          key={id}
-                          className={missing ? 'short' : ''}
-                          title={
-                            missing && !g.pool.includes(id)
-                              ? '本局未入池'
-                              : store
-                                ? '去采购'
-                                : missing
-                                  ? '暂时无货'
-                                  : '材料足够'
-                          }
-                          disabled={!store}
-                          onClick={() => {
-                            if (store) open({ kind: 'shop', shop: store, query: items[id].name })
-                          }}
-                        >
-                          {items[id].name}{' '}
-                          {missing && !g.pool.includes(id) ? '未入池' : owned + '/' + n + physicalUnit(id)}
-                          {store && <ArrowUpRight size={13} />}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <div className="item-foot">
-                    <span className="hint">
-                      {by}
-                      {!!noise && ' · 噪声 +' + noise}
-                    </span>
-                    <Cost time={time} energy={energy} />
-                    <button
-                      className={'btn small' + (ready ? ' primary' : '')}
-                      disabled={!ready || !enough}
-                      onClick={() => send({ type: 'build', plan: k })}
-                      aria-label={'建造' + plan.name}
-                    >
-                      {locked
-                        ? '前置未建'
-                        : !ready
-                          ? '缺材料'
-                          : !enough
-                            ? g.seconds < time
-                              ? '时间不足'
-                              : '体力不足'
-                            : '立即建造'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </article>
-          )
-        })}
-      </div>
-      {!list.length && (
-        <div className="empty">
-          <Hammer size={24} />
-          <b>{filter === 'done' ? '还未建造任何设施' : '当前没有符合条件的工程'}</b>
-          <button className="btn small" onClick={() => setFilter('all')}>
-            查看全部
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
+type StatusFilter = 'all' | 'expiring' | 'opened' | 'lowDur'
 
 function Rest({ g, send, open }: Actions) {
-  const gain = restGain(g),
-    post = inCrisis(g),
-    restTime = post ? 50 : 65
+  const gain = restGain(g)
+  const post = inCrisis(g)
+  const restTime = post ? 50 : 65
+  const actual = restActualGain(g, gain)
+  const actualHp = gain.hp ? Math.max(0, Math.min(100, g.hero.hp + gain.hp) - g.hero.hp) : 0
+  const hpFull = g.hero.hp >= 100
+
   return (
     <div className="rest-actions">
       <article>
@@ -336,10 +59,53 @@ function Rest({ g, send, open }: Actions) {
         <BedDouble />
         <div>
           <h3>小睡片刻</h3>
-          <p>
-            体力 +{gain.stamina}，精神 +{gain.mind}
-            {!!gain.hp && '，健康 +' + gain.hp}。今天还可休息 {restLimit - g.rests} 次。
-          </p>
+          <div className="rest-gains" aria-label="本次休息实际收益">
+            <span className={'rest-pill' + (actual.stamina.full ? ' full' : '')}>
+              {actual.stamina.full ? (
+                <>
+                  体力已满 <small>（溢出不计，本次 +0）</small>
+                </>
+              ) : (
+                <>
+                  体力本次实际 +{actual.stamina.actual}
+                  <small>
+                    （上限 {actual.stamina.max}
+                    {actual.stamina.actual < actual.stamina.nominal ? `，名义 +${actual.stamina.nominal}` : ''}）
+                  </small>
+                </>
+              )}
+            </span>
+            <span className={'rest-pill' + (actual.mind.full ? ' full' : '')}>
+              {actual.mind.full ? (
+                <>
+                  精神已满 <small>（溢出不计，本次 +0）</small>
+                </>
+              ) : (
+                <>
+                  精神本次实际 +{actual.mind.actual}
+                  <small>
+                    （上限 {actual.mind.max}
+                    {actual.mind.actual < actual.mind.nominal ? `，名义 +${actual.mind.nominal}` : ''}）
+                  </small>
+                </>
+              )}
+            </span>
+            {!!gain.hp && (
+              <span className={'rest-pill' + (hpFull ? ' full' : '')}>
+                {hpFull ? (
+                  <>
+                    健康已满 <small>（溢出不计，本次 +0）</small>
+                  </>
+                ) : (
+                  <>
+                    健康本次实际 +{actualHp}
+                    <small>（上限 100）</small>
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+          <p className="hint">今天还可休息 {restLimit - g.rests} 次。</p>
           <Cost time={restTime} />
         </div>
         <button
@@ -381,6 +147,278 @@ function Rest({ g, send, open }: Actions) {
   )
 }
 
+function WarehouseGrid({
+  g,
+  open,
+  send,
+  initialQuery,
+  onManageDevice,
+  onGoBuild,
+}: Actions & {
+  initialQuery?: string
+  onManageDevice: (id: DeviceId) => void
+  onGoBuild: () => void
+}) {
+  const [search, setSearch] = useState(initialQuery || '')
+  const [cat, setCat] = useState<Category | 'all'>(() => {
+    if (initialQuery === '饮水') return 'water'
+    if (initialQuery === '食物') return 'food'
+    return 'all'
+  })
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+
+  const bag = useMemo(
+    () =>
+      Array.from(
+        new Set([...Object.keys(g.nutrition.open), ...entries(g.inventory).map(([id]) => id)] as ItemId[])
+      ),
+    [g.inventory, g.nutrition.open]
+  )
+
+  const [selectedId, setSelectedId] = useState<ItemId | null>(() => bag[0] || null)
+
+  const availableCats = useMemo(() => {
+    const set = new Set<Category>()
+    bag.forEach((id) => set.add(items[id].cat))
+    return (Object.keys(categories) as Category[]).filter((c) => set.has(c))
+  }, [bag])
+
+  const filteredIds = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return bag.filter((id) => {
+      const item = items[id]
+      if (cat !== 'all' && item.cat !== cat) return false
+      const meta = itemStatusMeta(g, id)
+      if (statusFilter === 'expiring' && !meta.expiring) return false
+      if (statusFilter === 'opened' && !meta.opened) return false
+      if (statusFilter === 'lowDur' && !meta.lowDurability) return false
+      if (!q) return true
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.text.toLowerCase().includes(q) ||
+        categories[item.cat].toLowerCase().includes(q) ||
+        id.toLowerCase().includes(q)
+      )
+    })
+  }, [bag, cat, statusFilter, search, g])
+
+  const activeId = selectedId && filteredIds.includes(selectedId) ? selectedId : filteredIds[0] || null
+  const tier = warehouseTier(g)
+  const actionLabel = (id: ItemId) =>
+    items[id].hp ? '治疗' : items[id].food ? '即食' : items[id].water ? '即饮' : '使用'
+
+  const canUseItem = (id: ItemId) => {
+    const item = items[id]
+    const h = g.hero
+    return !!(
+      item.water ||
+      item.food ||
+      (item.hp && h.hp < 100) ||
+      (item.stamina && h.stamina < g.nutrition.maxStamina) ||
+      (item.mind && h.mind < g.nutrition.maxMind)
+    )
+  }
+
+  const cells: GridCellData[] = filteredIds.map((id) => {
+    const item = items[id]
+    const meta = itemStatusMeta(g, id)
+    const count = g.inventory[id] || 0
+    const metaLines: string[] = []
+    if (isDevice(id)) {
+      metaLines.push(`设备编号：${id} · ${onSite(g, id) ? '已安装' : devices[id].slots >= 0 ? '需安装' : '随身工具'}`)
+    }
+    if (shelfLife(id)) {
+      metaLines.push(
+        (meta.opened ? `已开封余 ${meta.openedAmount} 份 · ` : '') + `最早剩 ${bestBefore(g, id)} 天`
+      )
+    }
+    if (meta.durability !== null) {
+      metaLines.push(`耐久：${meta.durability}%${meta.equippedSlot ? ' · 已装备' : ''}`)
+    }
+    if (item.rare) metaLines.push('剧情物资 · 已安全保存')
+
+    const usageHint = isDevice(id)
+      ? '双击前往设施管理'
+      : item.armor || item.slots || item.power
+        ? '双击打开随身装备'
+        : id === 'alcohol' || id === 'antibiotics'
+          ? '伤口感染后可处置'
+          : item.hp || item.mind || item.stamina
+            ? item.hp
+              ? `实际治疗 +${itemHealth(g, id)}`
+              : '单击选中 · 双击直接使用'
+            : planIds.some((k) => projects[k].need[id])
+              ? '施工材料 · 双击前往施工'
+              : '携带或存放生效'
+
+    return {
+      key: id,
+      id,
+      qty: count,
+      qtyText: count > 0 ? `×${count}` : meta.opened ? `开封` : '×0',
+      equipped: !!meta.equippedSlot,
+      badgeText: meta.badgeText,
+      badgeTone: meta.badgeTone,
+      warningBanner: meta.warningBanner,
+      metaLines,
+      usageHint,
+    }
+  })
+
+  const renderPrimaryAction = (id: ItemId) => {
+    const item = items[id]
+    if (isDevice(id)) {
+      return (
+        <button className="btn small primary" onClick={() => onManageDevice(id)}>
+          管理设备
+        </button>
+      )
+    }
+    if (item.armor || item.slots || item.power) {
+      return (
+        <button className="btn small primary" onClick={() => open({ kind: 'gear' })}>
+          随身装备
+        </button>
+      )
+    }
+    if (id === 'alcohol' || id === 'antibiotics') {
+      return <span className="hint">感染后可处置</span>
+    }
+    if (item.hp || item.mind || item.stamina) {
+      const ok = canUseItem(id)
+      return (
+        <button
+          className={'btn small' + (ok ? ' primary' : '')}
+          onClick={() => send({ type: 'use', item: id })}
+          aria-label={'使用' + item.name}
+          disabled={!ok}
+        >
+          {actionLabel(id)}
+        </button>
+      )
+    }
+    if (planIds.some((k) => projects[k].need[id])) {
+      return (
+        <button className="btn small primary" onClick={onGoBuild}>
+          去施工
+        </button>
+      )
+    }
+    return null
+  }
+
+  const handleDoubleClick = (cell: GridCellData) => {
+    const id = cell.id
+    const item = items[id]
+    if (isDevice(id)) return onManageDevice(id)
+    if (item.armor || item.slots || item.power) return open({ kind: 'gear' })
+    if (id !== 'alcohol' && id !== 'antibiotics' && (item.hp || item.mind || item.stamina) && canUseItem(id)) {
+      return send({ type: 'use', item: id })
+    }
+    if (planIds.some((k) => projects[k].need[id])) return onGoBuild()
+  }
+
+  return (
+    <>
+      <InfectionControl g={g} send={send} />
+      <WarehouseTierBar
+        tier={tier}
+        usedSlots={bag.length}
+        totalLabel={`已存 ${bag.length} 类物资${g.loose.food + g.loose.water > 0 ? ` · 散装 粮${g.loose.food}/水${g.loose.water}` : ''}`}
+      />
+      <p className="hint inventory-hint">
+        每次最多吃喝 1 份，最后不足一份时按比例恢复。整包装与开封品保质期分别计算，临期与异常状态已标出。
+      </p>
+
+      <div className="catalog-tools">
+        <div className="filter-row">
+          <label className="search-box">
+            <Search size={16} />
+            <input
+              type="search"
+              placeholder="搜索仓库物资名称、分类或用途…"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                if (e.target.value !== '饮水' && e.target.value !== '食物') setCat('all')
+              }}
+            />
+          </label>
+        </div>
+        <div className="categories">
+          <button type="button" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
+            全部 ({bag.length})
+          </button>
+          {availableCats.map((c) => (
+            <button
+              type="button"
+              key={c}
+              data-category={c}
+              aria-pressed={cat === c}
+              onClick={() => setCat(c)}
+            >
+              {categories[c]}
+            </button>
+          ))}
+        </div>
+        <div className="categories" aria-label="状态筛选">
+          {(
+            [
+              ['all', '全部状态'],
+              ['expiring', '临期预警'],
+              ['opened', '已开封'],
+              ['lowDur', '耐久偏低'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={statusFilter === key}
+              onClick={() => setStatusFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <ItemGrid
+        cells={cells}
+        selectedKey={activeId}
+        onSelect={(c) => setSelectedId(c.id)}
+        onDoubleClick={handleDoubleClick}
+        pageSize={18}
+        minSlots={12}
+        ariaLabel="家庭仓库物资网格"
+        emptyMessage="当前筛选条件下仓库没有物资。"
+      />
+
+      {activeId && (
+        <div className="tac-detail-bar">
+          <div className="tac-detail-info">
+            <ItemIcon id={activeId} />
+            <div>
+              <b>
+                {items[activeId].name}{' '}
+                <small>
+                  ×{g.inventory[activeId] || 0} · {items[activeId].spec}
+                </small>
+              </b>
+              <p>
+                {items[activeId].text}
+                {itemStatusMeta(g, activeId).warningBanner
+                  ? ` · ${itemStatusMeta(g, activeId).warningBanner}`
+                  : ''}
+              </p>
+            </div>
+          </div>
+          <div className="tac-detail-actions">{renderPrimaryAction(activeId)}</div>
+        </div>
+      )}
+    </>
+  )
+}
+
 export function Base({
   g,
   open,
@@ -405,11 +443,7 @@ export function Base({
     document.querySelector('.base-modal .modal-body')?.scrollTo({ top: 0 })
   }
   const post = inCrisis(g)
-  const actionLabel = (id: ItemId) =>
-    items[id].hp ? '治疗' : items[id].food ? '即食' : items[id].water ? '即饮' : '使用'
-  const bag = Array.from(
-    new Set([...Object.keys(g.nutrition.open), ...entries(g.inventory).map(([id]) => id)] as ItemId[])
-  )
+
   return (
     <Modal
       size="lg"
@@ -497,114 +531,23 @@ export function Base({
         )}
       </div>
       {tab === 'inventory' && (
-        <>
-          <InfectionControl g={g} send={send} />
-          <p className="hint inventory-hint">
-            每次最多吃喝 1 份，最后不足一份时按比例恢复。整包装与开封品保质期分别计算。
-            {g.loose.food + g.loose.water > 0 && `散装余量：食物 ${g.loose.food}、水 ${g.loose.water} 份。`}
-          </p>
-          <ItemBrowser
-            game={g}
-            region={g.config.region}
-            ids={bag}
-            initialQuery={initialQuery}
-            owned={(id) => g.inventory[id] || 0}
-            limit={8}
-            end={(id) => {
-              const item = items[id]
-              if (isDevice(id))
-                return (
-                  <span className="hint">
-                    {id} · {onSite(g, id) ? '已安装' : devices[id].slots >= 0 ? '需安装' : '随身工具'}
-                  </span>
-                )
-              const opened = g.nutrition.open[id]
-              if (shelfLife(id))
-                return (
-                  <span className="hint">
-                    {opened ? '开封余 ' + opened.amount + ' 份 · ' : ''}最早剩 {bestBefore(g, id)} 天
-                  </span>
-                )
-              if (item.power || item.armor || item.slots)
-                return (
-                  <span className="hint">
-                    耐久 {condition(g, id)}%{equipped(g, 'suit') === id || equipped(g, 'bag') === id ? ' · 已装备' : ''}
-                  </span>
-                )
-              if (item.rare) return <span className="gold">剧情物资 · 已保存</span>
-              return (
-                <span className="hint">
-                  {item.hp
-                    ? '实际治疗 +' + itemHealth(g, id)
-                    : item.power
-                      ? '探索时可选，守夜自动装备'
-                      : item.food || item.water
-                        ? '可留作夜间配给'
-                        : item.mind
-                          ? '一次性消耗'
-                          : planIds.some((k) => projects[k].need[id])
-                            ? '施工材料'
-                            : '携带生效'}
-                </span>
-              )
-            }}
-            action={(id) => {
-              const item = items[id],
-                h = g.hero
-              if (isDevice(id))
-                return (
-                  <button
-                    className="btn small"
-                    onClick={() => {
-                      setTarget(id)
-                      setSection(groupKey[id[0]])
-                      setTab('workshop')
-                    }}
-                  >
-                    管理设备
-                  </button>
-                )
-              if (item.armor || item.slots || item.power)
-                return (
-                  <button className="btn small" onClick={() => open({ kind: 'gear' })}>
-                    随身装备
-                  </button>
-                )
-              if (id === 'alcohol' || id === 'antibiotics') return <span className="hint">感染后可处置</span>
-              if (item.hp || item.mind || item.stamina)
-                return (
-                  <button
-                    className="btn small"
-                    onClick={() => send({ type: 'use', item: id })}
-                    aria-label={'使用' + item.name}
-                    disabled={
-                      !(
-                        item.water ||
-                        item.food ||
-                        (item.hp && h.hp < 100) ||
-                        (item.stamina && h.stamina < g.nutrition.maxStamina) ||
-                        (item.mind && h.mind < g.nutrition.maxMind)
-                      )
-                    }
-                  >
-                    {actionLabel(id)}
-                  </button>
-                )
-              if (planIds.some((k) => projects[k].need[id]))
-                return (
-                  <button className="btn small" onClick={() => setTab('build')}>
-                    去施工
-                  </button>
-                )
-              return null
-            }}
-          />
-        </>
+        <WarehouseGrid
+          g={g}
+          open={open}
+          send={send}
+          initialQuery={initialQuery}
+          onManageDevice={(id) => {
+            setTarget(id)
+            setSection(groupKey[id[0]])
+            setTab('workshop')
+          }}
+          onGoBuild={() => setTab('build')}
+        />
       )}
       {tab === 'workshop' && (
         <Workshop {...{ g, open, send }} initial={section} target={target} build={() => setTab('build')} />
       )}
-      {tab === 'build' && <Construction {...{ g, open, send, startPlan }} />}
+      {tab === 'build' && <TechTree {...{ g, open, send, startPlan }} />}
       {tab === 'rest' && (
         <Rest
           {...{

@@ -1,4 +1,4 @@
-import { Status } from './Dashboard'
+import { StatusModal } from './StatusModal'
 import { Gear } from './FieldHud'
 import { Combat } from './Combat'
 import { LocalJob } from './Jobs'
@@ -196,11 +196,7 @@ export function Overlays({
   if (g.trip) return <Expedition {...actions} />
   switch (panel?.kind) {
     case 'status':
-      return (
-        <Modal title="人物与住所" size="sm" className="status-modal" close={close}>
-          <Status g={g} open={open} />
-        </Modal>
-      )
+      return <StatusModal {...actions} initial={panel.focus} />
     case 'gear':
       return <Gear {...actions} />
     case 'searchZone':
