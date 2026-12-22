@@ -1,0 +1,47 @@
+{
+  "name": "survive-the-days",
+  "version": "3.0.0",
+  "description": "末日前五天 · 离线策略生存游戏",
+  "private": true,
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/release.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "preview": "vite preview --host 127.0.0.1",
+    "smoke": "node scripts/smoke.mjs",
+    "build:review": "tsx scripts/checkpoints.ts && vite build --mode review && node scripts/release.mjs review",
+    "release": "npm run build",
+    "balance": "tsx scripts/balance.ts",
+    "test:map": "node scripts/map-smoke.mjs",
+    "test:prep": "node scripts/prep-smoke.mjs",
+    "test:clock": "node scripts/clock-smoke.mjs",
+    "test:passage": "node scripts/passage-smoke.mjs",
+    "test:third": "node scripts/third-smoke.mjs",
+    "test:endings": "node scripts/ending-smoke.mjs",
+    "test:browser": "npm run smoke",
+    "verify": "npm run build && npm run smoke",
+    "test:render": "node scripts/render-smoke.mjs",
+    "catalog": "tsx scripts/catalog-export.ts",
+    "test:catalog": "tsx scripts/catalog-export.ts --check",
+    "screenshots": "node scripts/third-smoke.mjs --screenshots"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "lucide-react": "^0.562.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "playwright": "^1.57.0",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

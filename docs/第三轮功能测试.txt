@@ -1,0 +1,201 @@
+末日前五天 · 第三轮功能测试记录
+Windows 本机，Node.js v24.21.0，正式版和验收版均为离线单文件。只做功能检查，未开展数值或通关难度平衡。
+
+一、Chrome 规则、构建与浏览器验证
+
+> survive-the-days@3.0.0 verify
+> npm run test:catalog && npm test && npm run release && npm run test:browser
+
+
+> survive-the-days@3.0.0 test:catalog
+> tsx scripts/catalog-export.ts --check
+
+docs/第三轮物资与价格.md · 200 种物资 · 48 项审核设备 · 44 项公开价格参考 · 20 个事件模板
+
+> survive-the-days@3.0.0 test
+> tsx --test tests/*.test.ts
+
+✔ 三地结局分支按日期与地区锁定，未满第五十夜不能越过按钮提交 (205.4422ms)
+✔ 自给严格检查连续七夜的食物饮水净盈余、精神和夜后防御，不能靠省吃或囤货 (6.7111ms)
+✔ 手稿只在医院出现，城市剧情物资不可重复，城区人物属性与探索经历都不可跳过 (67.9173ms)
+✔ 灾后每周开放新房间，不清除踩点，尸潮有预告，百夜通关前仍可能失败 (6.0941ms)
+✔ 日初、日间、入夜与晨起变化按实记录，含上限截断，读档保持 (8.5296ms)
+✔ 日结文字和属性表显示达到上限后的实际增量 (2.5607ms)
+✔ 物品全部有唯一子类和用途标签，可用施工名、用途和中文搜索 (1.5494ms)
+✔ 扩展压力测试：600 个独立索引项的组合筛选与完整分页，仅用测试数据 (1.333ms)
+✔ 扩展压力测试：64 个事件不重复抽取，按地区、天气和天数筛选，拒绝重复编号 (110.5548ms)
+✔ P01–P06 储能、低压、逆变损耗和限时燃油供电，电量计可读且不增加电力 (190.8955ms)
+✔ W01–W06 取水、雨水、沉淀、共用耗材，过滤最后一份时不会出现负余量 (10.6086ms)
+✔ A01–A06 灌溉、测量、定时器、拱棚和堆肥，成片播种受土地与种子限制 (10.2558ms)
+✔ F01–F06 生鲜需要冷源，分装与烘干守恒，磨粉须有灶台和谷物 (5.2234ms)
+✔ S01–S06 联系人、门磁、感应灯、视线与导航，断电不能录新片 (15.1079ms)
+✔ M01–M06 工具单选，维护材料、紧固件和可回收家具有限，绞盘影响搬运 (17.2611ms)
+✔ T01–T06 重件载量、驮包货架、低胎压和补片、三轮车转运、货运替代 (96.7515ms)
+✔ H01–H06 遮光、通风、清洁、隔热、照明和布制品维修 (9.8313ms)
+✔ 日常打理的预览、单步与批量扣费一致，资源不足时不会重复执行 (14.5644ms)
+✔ 区域规则、开局资金、地图可重现且每块地只有一个可交互地点 (5701.3118ms)
+✔ 所有商品可获得，所有建筑材料、条件、事件奖励都在目录内 (1058.722ms)
+✔ 不同难度改变资源、资金、风险，专业物资分布符合地域特点 (5.6317ms)
+✔ 今日计时整 1200 秒，时间耗尽只结算一次，报告期间暂停 (3.0718ms)
+✔ 线下交易先验证库存、预算和耗时，议价限一次且优惠可用 (5.6531ms)
+✔ 网购按承诺日拆包，早到自动入库，爆发当天及之后的订单全部丢失 (3.7785ms)
+✔ 加固、供电、修缮与单日行动上限有效 (3.4535ms)
+✔ 按份消耗口粮，不浪费已开封部分，供给不足会受伤 (4.3162ms)
+✔ 时间流逝和提前入夜都要响应突发事件；提醒不抢占操作，点开暂停，无自动选择 (3.9741ms)
+✔ 踩点、武器和深入影响遇袭率。回家后加入库存，超时也会撤回 (7.3806ms)
+✔ 缺粮失败与第百夜救援结算后不能再操作 (5.968ms)
+✔ 通用与三个地区的技能树独立扣费，等级和依赖检查不可绕过 (2.6388ms)
+✔ 同地区同种子不同升级，资金和普通消耗品满级翻倍，预装权限严格区分 (248.8832ms)
+✔ 计时加速、施工、读档、重试和结算均不会重复发奖 (14.6425ms)
+✔ 各地区零工有对应物资，按地区和本局物资池筛选，无法接班不扣费 (266.3463ms)
+✔ 零工以实际路线结算，每处每天一班，全地区每天最多两班，跨日可再接 (21.4451ms)
+✔ 同一存档的赠品固定，实际增加对应库存，未赠送时没有隐藏掉落 (66.9111ms)
+✔ 随机地块无重叠，入口可达，陆路不穿建筑、农田和山石，跨水只走桥 (7834.854ms)
+ℹ rural · 150 张图，平均路长 10.57 千米
+ℹ suburb · 150 张图，平均路长 22.67 千米
+ℹ city · 150 张图，平均路长 30.80 千米
+ℹ 乡村每图平均 18.61 个岔口，沿地块或地貌边界的陆路占总路长 92.2%
+ℹ 乡村 1264 个可出行目标中，1212 个有明显分开的备选路线。
+✔ 同地区和编号独立生成相同地块、桥梁和路网，存档进度相互独立 (209.286ms)
+✔ 指定途经点改变采购、踩点与搜索开销，返程在首轮预留，深入不重复计费 (12.2323ms)
+✔ 过桥、雨天和拥堵影响选路，低暴露路线的首轮风险更低 (20.0817ms)
+✔ 实机旧版网页生成的 V1、V2 存档保留实物与订单，转换后首日正常送达 (255.1649ms)
+✔ 浏览器原始存档首次写入时完整留底，已领奖局不能重复继续，成长档损坏时保留副本 (63.1002ms)
+✔ 拒绝会破坏结算、暂停或弹窗的损坏字段 (9.5251ms)
+✔ 预置库存的百日功能流程中每次行动都能续存，还原后下一次行动和结局完全相同 (921.7529ms)
+✔ 背包与防护服全量，其余按品类 60% 无放回，关键物资、同现组、替代与单向条件在三地均满足 (1725.6108ms)
+✔ 按地区逐一验证 48 项设备的上架、搜索地点及本局库存、事件和奖励边界 (1689.7567ms)
+✔ 清单按共用材料、可达快递和已选商品核算，重复点击不加量，不擅自付款 (1955.8488ms)
+✔ 拆包剩饭不能留种，真实收成可留种，浇水以后扩种需补足用水 (15.0882ms)
+✔ 携带净水器和净水站使用两枚独立滤芯后，存档与电量正确还原 (5.3571ms)
+✔ 存档跨过补货、到货、爆发和日结后保持原进度 (476.1834ms)
+✔ 损坏的现金、背包、人物、地图或事件存档不会载入 (5.0342ms)
+✔ 需要供电的电台事件同时检查设备和电源 (1.9412ms)
+✔ 旧版固定地块存档按地点迁移到新路网，保留物资、搜索进度与踩点 (14.8443ms)
+✔ third · all acceptance chapters are versioned and independent (19.2951ms)
+✔ third · item targets, labels and wear with category-specific guarantees (64.6964ms)
+✔ third · 1,500 pool draws satisfy quotas and never strand a construction recipe (684.0272ms)
+✔ third · recommendations follow prerequisites, materials are unpacked once and repair survives reloading (554.1717ms)
+✔ third · packaged goods unpack on delivery, counter stock stays in boxes (11.6271ms)
+✔ third · clock spans 06:00 to 22:00, daily rollover and review freeze are exact (6.3146ms)
+✔ third · events stay pending, time only stops during review, both closing paths settle exactly once (51.4239ms)
+✔ third · every site has distinct areas, weekday primary schools are locked and visits do not scout an entire site (280.226ms)
+✔ third · a dry ration adds drinking demand and a saved fractional dinner consumes exact units (25.3537ms)
+✔ third · daytime meals fill hunger even at full energy, use oldest stock and never duplicate an opened package (4.6352ms)
+✔ third · automatic menu clears any prior manual picks, restores upper limits after a full day (5.779ms)
+✔ third · protection absorbs damage first, wounds and stamina affect untreated conversion, both treatments are needed (6.5078ms)
+✔ third · hospital encounter, weapon wear, floor drops and return use one paused clock (39.8556ms)
+✔ third · escaping, death, and interrupted night settlement cannot create duplicate rewards (5.7409ms)
+✔ third · splitting local orders cannot bypass the carrying limit, courier parcels are separate (8.9263ms)
+✔ third · a remaining fraction grants proportional energy and treatment is available at 22:00 (4.203ms)
+✔ third · clue and device sources match map areas, story items cannot drop elsewhere (58.9446ms)
+✔ third · fresh spares remain usable if the active equipment breaks (7.124ms)
+✔ third · advance warning moves the alert forward without timing out a decision (5.7801ms)
+✔ third · each incident supplies an environmental effect and a one-shot sound (0.1585ms)
+✔ third · existing damage stays local when another defense is built and repair restores the right layer (3.3662ms)
+✔ third · each defense point is accounted for across damage, repairs and save reloads (6.9307ms)
+ℹ tests 74
+ℹ suites 0
+ℹ pass 74
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8718.1975
+
+> survive-the-days@3.0.0 release
+> npm run build && npm run build:review
+
+
+> survive-the-days@3.0.0 build
+> tsc --noEmit && vite build && node scripts/release.mjs
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1785 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-D8FOOyh1.js
+[plugin vite:singlefile] Inlining: style-DTgoEaVM.css
+computing gzip size...
+dist/index.html  25,147.13 kB │ gzip: 18,370.20 kB
+✓ built in 3.94s
+离线游戏已生成，双击「末日前五天.html」即可游玩。
+
+> survive-the-days@3.0.0 build:review
+> tsx scripts/checkpoints.ts && vite build --mode review && node scripts/release.mjs review
+
+已核验 12 个第三轮独立功能片段。
+vite v7.3.8 building client environment for review...
+transforming...
+✓ 1788 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-BUkauE3S.js
+[plugin vite:singlefile] Inlining: style-0UMZAYtW.css
+computing gzip size...
+dist/review/index.html  25,273.20 kB │ gzip: 18,386.63 kB
+✓ built in 4.89s
+已生成独立的「末日前五天-快速验收.html」。
+
+> survive-the-days@3.0.0 test:browser
+> npm run smoke && npm run test:map && npm run test:mobile && npm run test:prep && npm run test:clock && npm run test:passage && npm run test:endings && npm run test:third && npm run test:render
+
+
+> survive-the-days@3.0.0 smoke
+> node scripts/smoke.mjs
+
+Offline preparations, jobs, search, event, retirement and retry. Map 3 character 方启 guard 78 spent 507.54
+
+> survive-the-days@3.0.0 test:map
+> node scripts/map-smoke.mjs
+
+地图验收通过。编号复现、地标点击、横向、纵向和斜向拖动、缩放定位、两阶段选路和途经点采购均正常。
+
+> survive-the-days@3.0.0 test:mobile
+> node scripts/small-screen.mjs
+
+Offline mobile flow passed, including active-event reload, late shipment, defeat and reset.
+
+> survive-the-days@3.0.0 test:prep
+> node scripts/prep-smoke.mjs
+
+材料清单、加急货运、建造、八组设施页、地图打工与岗位状态持久化通过。
+
+> survive-the-days@3.0.0 test:clock
+> node scripts/clock-smoke.mjs
+
+浏览器计时通过。四倍速、后台、暂停、结算、切日、减少动态效果、跨局奖励无误。
+
+> survive-the-days@3.0.0 test:passage
+> node scripts/passage-smoke.mjs
+
+离线过场与日结通过。开局、跳过、日期、读档、爆发、手动关动画。
+
+> survive-the-days@3.0.0 test:endings
+> node scripts/ending-smoke.mjs
+
+独立验收与正式文件通过。三种结局、重复领奖拦截、升级跨局生效、结算不串档。
+
+> survive-the-days@3.0.0 test:third
+> node scripts/third-smoke.mjs
+
+第三轮场景、分区踩点与工作日准入、柜台采购、16 项工程、分餐、主动事件、战斗、感染和中途读档通过。
+
+> survive-the-days@3.0.0 test:render
+> node scripts/render-smoke.mjs
+
+动态层按缩放和遮挡启停，出行过场正常。点击后至第二帧的中位数及最大值，单位毫秒 {"room":{"n":8,"median":6,"max":15},"open":{"n":8,"median":9,"max":43},"close":{"n":14,"median":6,"max":9},"firstMap":{"n":1,"median":8,"max":8},"returnMap":{"n":1,"median":6,"max":6},"event":{"n":7,"median":8,"max":13},"resolve":{"n":1,"median":11,"max":11},"cart":{"n":8,"median":5,"max":6}}
+
+二、Edge 复核第三轮功能与指南截图
+
+> survive-the-days@3.0.0 screenshots
+> node scripts/third-smoke.mjs --screenshots
+
+第三轮场景、分区踩点与工作日准入、柜台采购、16 项工程、分餐、主动事件、战斗、感染和中途读档通过。
+
+三、Chrome 触屏模拟（node scripts/touch-smoke.mjs）
+触屏功能通过。360×740 设备展开、滴灌定位、日志、配餐、遭遇战、退出片段。
+

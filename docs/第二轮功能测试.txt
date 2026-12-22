@@ -1,0 +1,156 @@
+
+> survive-the-days@2.0.0 verify
+> npm test && npm run release && npm run test:browser
+
+
+> survive-the-days@2.0.0 test
+> tsx --test tests/*.test.ts
+
+✔ 正常开局的乡村、郊区、城区可用完整操作走通对应的地区结局 (1016.4555ms)
+✔ 自给严格检查连续七夜的食物饮水净盈余、精神和夜后防御，不能靠省吃或囤货 (2.7918ms)
+✔ 手稿只在医院出现，城市剧情物资不可重复，城区人物属性与探索经历都不可跳过 (18.1809ms)
+✔ 灾后每周开放新房间，不清除踩点，尸潮有预告，百夜通关前仍可能失败 (1.7197ms)
+✔ 日初、日间、入夜与晨起变化按实记录，含上限截断，读档保持 (3.3001ms)
+✔ 日结文字和属性表显示达到上限后的实际增量 (1.0016ms)
+✔ 物品全部有唯一子类和用途标签，可用施工名、用途和中文搜索 (2.1157ms)
+✔ 扩展压力测试：600 个独立索引项的组合筛选与完整分页，仅用测试数据 (0.8925ms)
+✔ 扩展压力测试：64 个事件不重复抽取，按地区、天气和天数筛选，拒绝重复编号 (82.9736ms)
+✔ P01–P06 储能、低压、逆变损耗和限时燃油供电，电量计可读且不增加电力 (133.9325ms)
+✔ W01–W06 取水、雨水、沉淀、共用耗材，过滤最后一份时不会出现负余量 (7.0608ms)
+✔ A01–A06 灌溉、测量、定时器、拱棚和堆肥，成片播种受土地与种子限制 (7.5565ms)
+✔ F01–F06 生鲜需要冷源，分装与烘干守恒，磨粉须有灶台和谷物 (3.9465ms)
+✔ S01–S06 联系人、门磁、感应灯、视线与导航，断电不能录新片 (10.2626ms)
+✔ M01–M06 工具单选，维护材料、紧固件和可回收家具有限，绞盘影响搬运 (8.0945ms)
+✔ T01–T06 重件载量、驮包货架、低胎压和补片、三轮车转运、货运替代 (69.0219ms)
+✔ H01–H06 遮光、通风、清洁、隔热、照明和布制品维修 (6.8692ms)
+✔ 日常打理的预览、单步与批量扣费一致，资源不足时不会重复执行 (8.0731ms)
+✔ 区域规则、开局资金、地图可重现且每块地只有一个可交互地点 (5803.2834ms)
+✔ 所有商品可获得，所有建筑材料、条件、事件奖励都在目录内 (690.1148ms)
+✔ 不同难度改变资源、资金、风险，专业物资分布符合地域特点 (3.3664ms)
+✔ 今日计时整 300 秒，时间耗尽只结算一次，报告期间暂停 (2.2285ms)
+✔ 线下交易先验证库存、预算和耗时，议价限一次且优惠可用 (4.6912ms)
+✔ 网购按承诺日拆包，早到自动入库，爆发当天及之后的订单全部丢失 (2.7936ms)
+✔ 加固、供电、修缮与单日行动上限有效 (2.2272ms)
+✔ 按份消耗口粮，不浪费已开封部分，供给不足会受伤 (3.0764ms)
+✔ 时间流逝和提前入夜都要响应突发事件；所有超时选项可执行 (3.3823ms)
+✔ 踩点、武器和深入影响遇袭率。回家后加入库存，超时也会撤回 (4.3083ms)
+✔ 无准备会失败，使用常规操作可以守住百夜 (332.4778ms)
+✔ 通用与三个地区的技能树独立扣费，等级和依赖检查不可绕过 (1.977ms)
+✔ 同地区同种子不同升级，资金和普通消耗品满级翻倍，预装权限严格区分 (177.6872ms)
+✔ 计时加速、施工、读档、重试和结算均不会重复发奖 (4.647ms)
+✔ 各地区零工有对应物资，按地区和本局物资池筛选，无法接班不扣费 (196.2987ms)
+✔ 零工以实际路线结算，每处每天一班，全地区每天最多两班，跨日可再接 (16.6547ms)
+✔ 同一存档的赠品固定，实际增加对应库存，未赠送时没有隐藏掉落 (41.7773ms)
+✔ 随机地块无重叠，入口可达，陆路不穿建筑、农田和山石，跨水只走桥 (8623.7283ms)
+ℹ rural · 150 张图，平均路长 10.57 千米
+ℹ suburb · 150 张图，平均路长 22.67 千米
+ℹ city · 150 张图，平均路长 30.80 千米
+ℹ 乡村每图平均 18.61 个岔口，沿地块或地貌边界的陆路占总路长 92.2%
+ℹ 乡村 1264 个可出行目标中，1212 个有明显分开的备选路线。
+✔ 同地区和编号独立生成相同地块、桥梁和路网，存档进度相互独立 (235.1848ms)
+✔ 指定途经点改变采购、踩点与搜索开销，返程在首轮预留，深入不重复计费 (11.8383ms)
+✔ 过桥、雨天和拥堵影响选路，低暴露路线的首轮风险更低 (15.8165ms)
+✔ 实机旧版网页生成的 V1、V2 存档保留实物与订单，转换后首日正常送达 (177.8444ms)
+✔ 浏览器原始存档首次写入时完整留底，已领奖局不能重复继续，成长档损坏时保留副本 (42.7027ms)
+✔ 拒绝会破坏结算、暂停或弹窗的损坏字段 (7.1704ms)
+✔ 固定百日流程中每次行动都能续存，还原后下一次行动和结局完全相同 (1375.1334ms)
+✔ 按品类 60% 无放回，关键物资、同现组、替代与单向条件在三地均满足 (923.6453ms)
+✔ 按地区逐一验证 48 项设备的上架、搜索地点及本局库存、事件和奖励边界 (1033.309ms)
+✔ 清单按共用材料、可达快递和已选商品核算，重复点击不加量，不擅自付款 (1834.2337ms)
+✔ 拆包剩饭不能留种，真实收成可留种，浇水以后扩种需补足用水 (10.7322ms)
+✔ 携带净水器和净水站使用两枚独立滤芯后，存档与电量正确还原 (4.1611ms)
+✔ 存档跨过补货、到货、爆发和日结后保持原进度 (324.174ms)
+✔ 损坏的现金、背包、人物、地图或事件存档不会载入 (4.3301ms)
+✔ 需要供电的电台事件同时检查设备和电源 (0.9055ms)
+✔ 旧版固定地块存档按地点迁移到新路网，保留物资、搜索进度与踩点 (6.1935ms)
+ℹ tests 52
+ℹ suites 0
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9646.9419
+
+> survive-the-days@2.0.0 release
+> npm run build && npm run build:review
+
+
+> survive-the-days@2.0.0 build
+> tsc --noEmit && vite build && node scripts/release.mjs
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1767 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-Dv6ZXpeg.js
+[plugin vite:singlefile] Inlining: style-Dob9A_jD.css
+computing gzip size...
+dist/index.html  11,719.47 kB │ gzip: 8,430.23 kB
+✓ built in 3.49s
+离线游戏已生成，双击「末日前五天.html」即可游玩。
+
+> survive-the-days@2.0.0 build:review
+> tsx scripts/checkpoints.ts && vite build --mode review && node scripts/release.mjs review
+
+┌─────────┬──────────┬────────┬────────┬─────┬────────┬─────────┬───────┬─────────┐
+│ (index) │ region   │ seed   │ hero   │ day │ nights │ seconds │ guard │ eventAt │
+├─────────┼──────────┼────────┼────────┼─────┼────────┼─────────┼───────┼─────────┤
+│ 0       │ 'suburb' │ 3      │ '戚然' │ 1   │ 0      │ 274     │ 24    │ -1      │
+│ 1       │ 'rural'  │ 247907 │ '陆川' │ 55  │ 50     │ 278     │ 68    │ 244     │
+│ 2       │ 'city'   │ 241770 │ '陈默' │ 55  │ 50     │ 278     │ 52    │ 226     │
+│ 3       │ 'suburb' │ 241770 │ '陈默' │ 104 │ 99     │ 183     │ 76    │ -1      │
+└─────────┴──────────┴────────┴────────┴─────┴────────┴─────────┴───────┴─────────┘
+vite v7.3.8 building client environment for review...
+transforming...
+✓ 1770 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-BbMzTmVT.js
+[plugin vite:singlefile] Inlining: style-584tJSt-.css
+computing gzip size...
+dist/review/index.html  11,801.10 kB │ gzip: 8,445.10 kB
+✓ built in 3.67s
+已生成独立的「末日前五天-快速验收.html」。
+
+> survive-the-days@2.0.0 test:browser
+> npm run smoke && npm run test:map && npm run test:mobile && npm run test:prep && npm run test:clock && npm run test:passage && npm run test:endings
+
+
+> survive-the-days@2.0.0 smoke
+> node scripts/smoke.mjs
+
+Offline preparations, jobs, search, event, retirement and retry. Map 3 character 陈默 guard 78 spent 1063
+
+> survive-the-days@2.0.0 test:map
+> node scripts/map-smoke.mjs
+
+地图验收通过。编号复现、地标点击、缩放定位、两阶段选路和途经点采购均正常。
+
+> survive-the-days@2.0.0 test:mobile
+> node scripts/small-screen.mjs
+
+Offline mobile flow passed, including active-event reload, late shipment, defeat and reset.
+
+> survive-the-days@2.0.0 test:prep
+> node scripts/prep-smoke.mjs
+
+材料清单、加急货运、建造、八组设施页、地图打工与岗位状态持久化通过。
+
+> survive-the-days@2.0.0 test:clock
+> node scripts/clock-smoke.mjs
+
+浏览器计时通过。四倍速、后台、暂停、结算、切日、减少动态效果、跨局奖励无误。
+
+> survive-the-days@2.0.0 test:passage
+> node scripts/passage-smoke.mjs
+
+离线过场与日结通过。开局、跳过、日期、读档、爆发、手动关动画。
+
+> survive-the-days@2.0.0 test:endings
+> node scripts/ending-smoke.mjs
+
+独立验收与正式文件通过。三种结局、重复领奖拦截、升级跨局生效、结算不串档。

@@ -1,0 +1,229 @@
+.return-index {
+  background: none;
+  text-align: left;
+  color: inherit;
+}
+.return-index small {
+  color: #ffce73;
+}
+.app.review {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  background: radial-gradient(ellipse at 65% 20%, #243a39, #151d20 80%);
+}
+.review .topbar {
+  display: flex;
+  justify-content: space-between;
+}
+.review .topbar > span,
+.review footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a3d5bb;
+  font-size: 14px;
+}
+.review .review-choices {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  width: min(1120px, 93%);
+  margin: auto;
+  padding: clamp(20px, 4.8vh, 50px) 0;
+  overflow: visible;
+  height: auto;
+}
+.review h2 {
+  font-size: 30px;
+  letter-spacing: 2px;
+  margin: 0 0 9px;
+}
+.review p,
+.review-intro > span {
+  margin: 0;
+  color: #bdc7c4;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.review-heading > small {
+  color: #c5a366;
+  font: 700 13px var(--num);
+  letter-spacing: 0.16em;
+  display: block;
+  margin-bottom: 10px;
+}
+.review-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid #44514d;
+}
+.review-tabs button {
+  background: none;
+  padding: 0 6px 12px;
+  color: #b6c0b8;
+  font-size: 16px;
+  border-bottom: 3px solid transparent;
+}
+.review-tabs button[aria-pressed='true'],
+.review-tabs button:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.review .homes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.review .homes button {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.homes .review-picture {
+  aspect-ratio: 1.5;
+  display: block;
+  width: 100%;
+  background-size: 200% 200%;
+  background-position: 0 0;
+}
+.review-choices section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.review-choices section button {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  gap: 0;
+  min-width: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  white-space: normal;
+  background: #202b2d;
+  border: 1px solid #4c5b59;
+  border-radius: 8px;
+  overflow: hidden;
+  text-align: left;
+  min-height: 177px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.review-choices section button:hover,
+.review-choices section button:focus-visible {
+  border-color: #ffc35e;
+  background: #283735;
+}
+.review-picture {
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  position: relative;
+  image-rendering: pixelated;
+}
+.review-picture b {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  background: #19201fde;
+  color: #ffd078;
+  border: 1px solid #ffcb6859;
+  border-radius: 3px;
+  padding: 3px 8px;
+}
+.review-intro {
+  align-self: center;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.review-intro small {
+  color: #9eb6ae;
+  font-size: 13px;
+}
+.review-intro strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 22px;
+}
+.review-intro strong svg {
+  color: #ffbf4a;
+}
+.review-intro strong svg:last-child {
+  margin-left: auto;
+}
+.review footer {
+  align-items: flex-start;
+  line-height: 1.8;
+  background: #182424;
+  border: 1px solid #334743;
+  padding: 14px 16px;
+  border-radius: 6px;
+}
+.review footer svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+@media (max-width: 880px) {
+  .review-tabs {
+    justify-content: space-around;
+    gap: 4px;
+  }
+  .review-tabs button {
+    font-size: 14px;
+    padding-inline: 2px;
+  }
+  .review-choices .homes button {
+    display: grid;
+    grid-template-columns: 34% 1fr;
+  }
+  .homes .review-picture {
+    aspect-ratio: auto;
+    background-size: auto 200%;
+    background-position: 16% 0;
+  }
+  .review .homes,
+  .review-choices section {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .review .review-choices {
+    padding: 22px 0;
+    gap: 18px;
+    max-width: 600px;
+  }
+}
+@media (max-width: 540px) {
+  .review-choices section button {
+    grid-template-columns: 28% minmax(0, 1fr);
+    min-height: 138px;
+  }
+  .review-intro {
+    padding: 12px;
+    gap: 5px;
+  }
+  .review-intro > span,
+  .review p,
+  .review footer {
+    font-size: 13px;
+  }
+  .review-intro small {
+    font-size: 11px;
+  }
+  .review-intro strong {
+    font-size: 18px;
+  }
+  .review h2 {
+    font-size: 24px;
+  }
+  .review .brand {
+    width: auto;
+  }
+  .review .topbar {
+    height: 60px;
+    padding: 0 14px;
+  }
+}
